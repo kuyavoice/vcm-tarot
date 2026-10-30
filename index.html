@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>空夜の占い｜ボイスコネクトメモリアル</title>
+  <meta name="description" content="宵月空夜が占い師として「今日の一枚」を引いてくれる、無料のタロット占い。22枚の札はすべて『ボイスコネクトメモリアル』のキャラクター。正逆44枠の図鑑を埋めよう。">
+  <meta property="og:title" content="空夜の占い｜ボイスコネクトメモリアル">
+  <meta property="og:description" content="宵月空夜が占い師として「今日の一枚」を引いてくれる、無料のタロット占い。22枚の札はすべて『ボイスコネクトメモリアル』のキャラクター。">
+  <meta property="og:url" content="https://kuyavoice.github.io/vcm-tarot/">
+  <meta property="og:image" content="https://kuyavoice.github.io/vcm-tarot/ogp.jpg">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://kuyavoice.github.io/vcm-tarot/ogp.jpg">
+  <link rel="canonical" href="https://kuyavoice.github.io/vcm-tarot/">
+  <meta name="theme-color" content="#060913">
+  <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><polygon points="0,0 64,0 50,64 0,64" fill="%23D4AF6A"/><text x="28" y="45" font-family="Arial,sans-serif" font-weight="bold" font-size="30" text-anchor="middle" fill="%23060913">VC</text></svg>'>
+
+  <!-- Google Fonts（ポータルと同じ Oswald / Noto Sans JP ＋ 札名用 Cinzel） -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Noto+Sans+JP:wght@300;400;700;900&family=Cinzel:wght@500;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            night:    '#060913',
+            midnight: '#0B1026',
+            deepblue: '#111A3A',
+            accent:   '#87CEEB',
+            gold:     '#D4AF6A',   // 占い用の差し色
+          },
+          fontFamily: {
+            en:     ['Oswald', 'sans-serif'],
+            jp:     ['"Noto Sans JP"', 'sans-serif'],
+            tarot:  ['Cinzel', 'Oswald', 'serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="font-jp text-white antialiased overflow-x-hidden bg-night min-h-[100svh] flex flex-col">
+
+  <!-- ================================================================
+       HEADER
+  ================================================================= -->
+  <header class="fixed top-0 inset-x-0 z-50 bg-night/80 backdrop-blur-md border-b border-white/10">
+    <div class="max-w-5xl mx-auto flex items-center justify-between h-14 md:h-16 px-4">
+      <a href="https://kuyavoice.github.io/voice-connect-memorial/" class="flex items-center gap-2 group min-w-0" title="公式ポータルへ戻る">
+        <span class="clip-tag bg-accent text-night font-en font-bold text-xs px-2 py-1 tracking-wider shrink-0">VCM</span>
+        <span class="font-en font-semibold tracking-[.2em] text-xs sm:text-sm md:text-base group-hover:text-accent transition-colors truncate">
+          VOICE CONNECT MEMORIAL
+        </span>
+        <span class="hidden sm:inline font-en text-[10px] tracking-widest text-white/40 group-hover:text-accent transition-colors shrink-0">← PORTAL</span>
+      </a>
+      <nav class="flex items-center gap-3 font-en font-medium tracking-widest text-sm">
+        <a href="#dex" data-nav="dex" class="nav-link hover:text-gold transition-colors">図鑑</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="relative flex-1 pt-14 md:pt-16">
+
+    <!-- 共通の星空（全画面の背景） -->
+    <div class="starfield fixed inset-0 -z-10 pointer-events-none"></div>
+    <div class="fixed inset-0 -z-10 pointer-events-none bg-[radial-gradient(ellipse_at_top,rgba(17,26,58,.9),rgba(6,9,19,0)_60%)]"></div>
+
+    <!-- ================================================================
+         SCREEN: ENTRY（入口）
+    ================================================================= -->
+    <section id="screen-entry" class="screen" data-screen="entry">
+      <div class="relative">
+        <!-- key visual 16:9（画像が無ければ星空のまま） -->
+        <div class="kv relative w-full aspect-video max-h-[62svh] overflow-hidden border-b border-gold/30">
+          <div class="starfield absolute inset-0"></div>
+          <div id="kv-media" class="absolute inset-0"></div>
+          <div class="absolute inset-0 bg-gradient-to-t from-night via-night/20 to-transparent"></div>
+          <span class="clip-tag absolute top-0 left-0 bg-gold text-night font-en font-bold text-xs px-3 py-1 tracking-widest">FORTUNE / IF</span>
+        </div>
+
+        <div class="max-w-3xl mx-auto px-5 -mt-16 sm:-mt-24 relative flex flex-col items-center text-center gap-5">
+          <p class="font-tarot text-[11px] sm:text-xs tracking-[.45em] text-gold -mr-[.45em]" id="site-title-en">KUYA'S TAROT</p>
+          <h1 class="font-jp font-black text-4xl sm:text-5xl md:text-6xl leading-tight tracking-wider drop-shadow-[0_2px_24px_rgba(6,9,19,.9)]" id="site-title">空夜の占い</h1>
+          <p class="font-en text-xs tracking-[.3em] text-accent">DAILY TAROT · ONE CARD A DAY</p>
+
+          <div class="greeting relative mt-2 w-full max-w-xl">
+            <p id="greeting" class="font-jp text-sm sm:text-base leading-relaxed text-white/85 whitespace-pre-line text-left px-5 py-4 border border-gold/40 bg-midnight/70 backdrop-blur-sm"></p>
+            <span class="absolute -top-3 left-4 clip-tag bg-gold text-night font-jp font-bold text-[11px] px-2.5 py-0.5 tracking-wider" id="navigator-tag">宵月 空夜</span>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-center gap-3 mt-3 w-full sm:w-auto">
+            <a href="#draw" id="btn-draw" class="clip-tag w-full sm:w-auto text-center bg-gold text-night font-jp font-bold tracking-widest px-10 py-4 hover:bg-white transition-colors">
+              今日の一枚を引く
+            </a>
+            <a href="#dex" class="clip-tag w-full sm:w-auto text-center border border-gold/60 text-gold font-jp font-bold tracking-widest px-10 py-4 hover:bg-gold hover:text-night transition-colors">
+              図鑑
+            </a>
+          </div>
+          <p class="font-jp text-[11px] text-white/40 leading-relaxed">本編とは別のIF・お祭り企画です。札は日本時間の0時に切り替わります。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         SCREEN: DRAW（引く）
+    ================================================================= -->
+    <section id="screen-draw" class="screen hidden" data-screen="draw">
+      <div class="max-w-3xl mx-auto px-4 pt-6 sm:pt-10 flex flex-col items-center text-center gap-4 min-h-[calc(100svh-4rem)]">
+        <p class="font-tarot text-[11px] tracking-[.45em] text-gold -mr-[.45em]">PICK ONE</p>
+        <h2 id="draw-lead" class="font-jp font-bold text-xl sm:text-2xl leading-snug">気になる一枚に、指を伸ばして。</h2>
+        <p class="font-jp text-xs text-white/50">どれを選んでも、今日のあなたに届く札はひとつです。</p>
+
+        <div id="fan" class="fan relative w-full flex-1 min-h-[360px] sm:min-h-[460px]"></div>
+
+        <a href="#entry" class="font-en text-xs tracking-widest text-white/40 hover:text-gold transition-colors pb-8">← BACK</a>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         SCREEN: RESULT（結果）
+    ================================================================= -->
+    <section id="screen-result" class="screen hidden" data-screen="result">
+      <div class="max-w-4xl mx-auto px-4 pt-6 sm:pt-10 pb-16">
+        <p class="font-tarot text-[11px] tracking-[.45em] text-gold -mr-[.45em] text-center">TODAY'S CARD</p>
+        <p id="result-date" class="font-en text-xs tracking-[.3em] text-white/40 text-center mt-1"></p>
+        <div id="result-body" class="mt-6"></div>
+
+        <div class="mt-10 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3">
+          <a id="btn-share" href="#" target="_blank" rel="noopener"
+             class="clip-tag w-full sm:w-auto text-center bg-white text-night font-jp font-bold tracking-widest px-8 py-3.5 hover:bg-gold transition-colors">
+            Xでシェア
+          </a>
+          <a href="#dex" class="clip-tag w-full sm:w-auto text-center border border-gold/60 text-gold font-jp font-bold tracking-widest px-8 py-3.5 hover:bg-gold hover:text-night transition-colors">図鑑へ</a>
+          <a href="https://kuyavoice.github.io/voice-connect-memorial/" class="clip-tag w-full sm:w-auto text-center border border-white/30 text-white/80 font-jp font-bold tracking-widest px-8 py-3.5 hover:bg-white hover:text-night transition-colors">公式サイトへ</a>
+        </div>
+
+        <p class="mt-10 text-center font-en text-xs tracking-[.3em] text-white/50">
+          NEXT CARD IN <span id="countdown" class="text-gold font-semibold tabular-nums">--:--</span>
+        </p>
+        <p class="mt-1 text-center font-jp text-[11px] text-white/35">次の一枚まで（日本時間 0:00 に切り替わります）</p>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         SCREEN: DEX（図鑑）
+    ================================================================= -->
+    <section id="screen-dex" class="screen hidden" data-screen="dex">
+      <div class="max-w-5xl mx-auto px-4 pt-6 sm:pt-10 pb-16">
+        <div class="flex flex-wrap items-end justify-between gap-3 mb-6">
+          <div>
+            <p class="font-tarot text-[11px] tracking-[.45em] text-gold">COLLECTION</p>
+            <h2 class="font-jp font-black text-3xl sm:text-4xl tracking-wider mt-1">カード図鑑</h2>
+          </div>
+          <p class="font-en text-sm tracking-widest text-white/70">登録 <span id="dex-count" class="text-gold font-semibold text-xl tabular-nums">0</span> / 44</p>
+        </div>
+        <div class="h-1 w-full bg-white/10 mb-8 overflow-hidden">
+          <div id="dex-bar" class="h-full bg-gold transition-[width] duration-700" style="width:0%"></div>
+        </div>
+
+        <div id="dex-grid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3 sm:gap-4"></div>
+
+        <div id="dex-extra" class="hidden mt-10"></div>
+
+        <p class="mt-10 font-jp text-[11px] text-white/40 leading-relaxed text-center">
+          記録はこのブラウザに保存されます。履歴（サイトデータ）を消すと初期化されます。
+        </p>
+        <div class="mt-6 text-center">
+          <a href="#entry" class="font-en text-xs tracking-widest text-white/40 hover:text-gold transition-colors">← BACK</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================================================================
+       FOOTER
+  ================================================================= -->
+  <footer class="relative bg-night border-t border-white/10 pt-12 pb-8 px-4 clip-slant-t mt-auto">
+    <div class="max-w-5xl mx-auto flex flex-col items-center gap-5">
+      <p class="font-en font-semibold tracking-[.3em] text-lg text-center">
+        VOICE<span class="text-accent">CONNECT</span>MEMORIAL
+      </p>
+      <nav class="flex flex-wrap justify-center gap-x-6 gap-y-2 font-en text-xs tracking-widest text-white/60">
+        <a href="https://kuyavoice.github.io/voice-connect-memorial/" class="hover:text-accent transition-colors">PORTAL ↗</a>
+        <a href="https://x.com/ku_yavoice" target="_blank" rel="noopener" class="hover:text-accent transition-colors">X ↗</a>
+        <a href="https://www.youtube.com/@VoiceConnectMemorial" target="_blank" rel="noopener" class="hover:text-accent transition-colors">YOUTUBE ↗</a>
+      </nav>
+      <div class="font-jp font-light text-[10px] text-white/35 text-center leading-relaxed px-4 space-y-1">
+        <p>この占いは娯楽としてお楽しみください。</p>
+        <p>本編とは別のIF・お祭り企画です。</p>
+        <p id="ai-voice-note" class="hidden">一部の音声は、キャストの許諾のもとAI音声合成を使用しています。</p>
+      </div>
+      <p class="font-en text-[10px] tracking-widest text-white/30">
+        &copy; 2025-2026 言峰空也 / VOICE CONNECT MEMORIAL PROJECT
+      </p>
+    </div>
+  </footer>
+
+  <!-- ================================================================
+       OVERLAYS
+  ================================================================= -->
+  <!-- 札の全画面拡大 -->
+  <div id="zoom" class="hidden fixed inset-0 z-[95] bg-night/95 flex items-center justify-center p-4">
+    <div id="zoom-body"></div>
+    <button id="zoom-close" aria-label="閉じる" class="absolute top-4 right-4 w-11 h-11 border border-white/30 font-en text-xl hover:bg-gold hover:text-night hover:border-gold transition-colors">✕</button>
+  </div>
+
+  <!-- 図鑑の詳細モーダル -->
+  <div id="dex-modal" class="hidden fixed inset-0 z-[90] bg-night/92 overflow-y-auto">
+    <div class="min-h-full flex items-start sm:items-center justify-center p-4 py-16">
+      <div class="relative w-full max-w-3xl bg-midnight/90 border border-gold/30 p-4 sm:p-8">
+        <div id="dex-modal-body"></div>
+        <button id="dex-modal-close" aria-label="閉じる" class="absolute -top-3 -right-3 w-11 h-11 bg-night border border-white/30 font-en text-xl hover:bg-gold hover:text-night hover:border-gold transition-colors">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BGM（BGM_URL が設定されているときだけ表示） -->
+  <button id="bgm-btn" class="hidden fixed bottom-5 left-5 z-40 w-11 h-11 border border-gold/50 bg-night/80 backdrop-blur font-en text-gold text-xs tracking-widest hover:bg-gold hover:text-night transition-colors" aria-label="BGM">♪</button>
+
+  <!-- デバッグパネル（?debug=1） -->
+  <div id="debug" class="hidden fixed bottom-4 right-4 z-[60] bg-night/95 border border-accent/40 p-3 font-en text-xs tracking-wider text-white/80 w-64 space-y-2">
+    <button id="dbg-toggle" class="text-accent font-bold w-full text-left">DEBUG ▾</button>
+    <div id="dbg-panel" class="space-y-2">
+    <label class="block">日付（JST）<input id="dbg-date" type="date" class="mt-1 w-full bg-deepblue border border-white/20 px-2 py-1 text-white"></label>
+    <div class="grid grid-cols-2 gap-2">
+      <button id="dbg-today" class="border border-white/30 px-2 py-1 hover:bg-white hover:text-night">今日に戻す</button>
+      <button id="dbg-redraw" class="border border-white/30 px-2 py-1 hover:bg-white hover:text-night">今日の記録を消す</button>
+      <button id="dbg-fill" class="border border-gold/50 text-gold px-2 py-1 hover:bg-gold hover:text-night">図鑑を全開放</button>
+      <button id="dbg-reset" class="border border-red-400/50 text-red-300 px-2 py-1 hover:bg-red-400 hover:text-night">すべて初期化</button>
+    </div>
+    <p id="dbg-info" class="text-white/50 break-all leading-relaxed"></p>
+    </div>
+  </div>
+
+  <script src="tarot-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

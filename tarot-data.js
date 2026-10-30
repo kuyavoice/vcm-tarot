@@ -1,0 +1,260 @@
+/* =====================================================================
+   『空夜の占い（仮）』 札データ
+   ---------------------------------------------------------------------
+   - 文章（text / kuyaLine）・ボイス（voice / charVoice）は後から差し替える前提。
+     空欄（"" / null）のままでも画面は崩れない。
+   - CV表記は公式サイト（voice-connect-memorial）の characterData を正とする。
+     「？？？」「―」もそのまま表示する。
+   - keywords は一般的なタロットの意味から起こした【ドラフト】。監修後に差し替える。
+   - ブラウザ（<script>）と Node（共有ページ・OGP生成スクリプト）の両方から読める。
+   ===================================================================== */
+
+const SITE = {
+  title: "空夜の占い",            // 仮称。決定後に差し替え
+  titleEn: "KUYA'S TAROT",
+  url: "https://kuyavoice.github.io/vcm-tarot/",
+  portalUrl: "https://kuyavoice.github.io/voice-connect-memorial/",
+  xUrl: "https://x.com/ku_yavoice",
+  youtubeUrl: "https://www.youtube.com/@VoiceConnectMemorial",
+  hashtags: ["#空夜の占い", "#ボイスコネクトメモリアル"], // 仮
+  // 入口の挨拶文【ドラフト・未監修】
+  greeting: "……ようこそ。ここは学園に届いた、ちょっと変わった依頼の片隅。\n今日の一枚、引いていきませんか。",
+};
+
+/* 抽選の設定 */
+const REVERSED_RATE = 0.3;      // 逆位置の確率（仮・調整可）
+const NAVIGATOR_RATE = 0.03;    // 代理案内役が出る確率（navigators が空なら無効）
+
+/* 拡張枠（§10）。設定するだけで有効になる差し込み口 */
+const BGM_URL = null;           // 例: "audio/bgm.mp3"。null なら BGM ボタン非表示
+const KV_IMAGE = "kv.webp";     // 入口キービジュアル（16:9）
+const KV_VIDEO = "kv_loop.mp4"; // あれば動画、なければ静止画
+
+/* 誕生日演出: "MM-DD" → { card: 札番号, line: 特別な一言 } */
+const birthdays = {
+  // "12-24": { card: 17, line: "" },
+};
+
+/* 代理案内役: 空夜の代わりに占う日がある（確率 NAVIGATOR_RATE） */
+const navigators = [
+  // { name: "狐森 雪人", greeting: "", linePrefix: "雪人の一言" },
+];
+
+const tarotData = [
+  {
+    id: "00", numeral: "0", nameEn: "THE FOOL", nameJa: "愚者",
+    characters: [{ name: "宵月 空夜", cv: "言峰 空也" }],
+    gem: "アクアマリン",
+    image: "cards/00_fool.webp", ogImage: "ogp/00.jpg",
+    upright:  { keywords: ["始まり", "自由", "可能性"], text: "", kuyaLine: "", voice: null },
+    reversed: { keywords: ["無計画", "軽率", "迷走"], text: "", kuyaLine: "", voice: null },
+    charVoice: null,
+  },
+  {
+    id: "01", numeral: "I", nameEn: "THE MAGICIAN", nameJa: "魔術師",
+    characters: [{ name: "片桐 玄人", cv: "片桐" }],
+    gem: "アメジスト",
+    image: "cards/01_magician.webp", ogImage: "ogp/01.jpg",
+    upright:  { keywords: ["創造", "才能", "始動"], text: "", kuyaLine: "", voice: null },
+    reversed: { keywords: ["空回り", "迷い", "手段の不足"], text: "", kuyaLine: "", voice: null },
+    charVoice: null,
+  },
+  {
+    id: "02", numeral: "II", nameEn: "THE HIGH PRIESTESS", nameJa: "女教皇",
+    characters: [{ name: "呱々崎 璦萌", cv: "女狐 リラ" }],
+    gem: "シトリン",
+    image: "cards/02_high_priestess.webp", ogImage: "ogp/02.jpg",
+    upright:  { keywords: ["直感", "静けさ", "洞察"], text: "", kuyaLine: "", voice: null },
+    reversed: { keywords: ["気まぐれ", "秘密", "見落とし"], text: "", kuyaLine: "", voice: null },
+    charVoice: null,
+  },
+  {
+    id: "03", numeral: "III", nameEn: "THE EMPRESS", nameJa: "女帝",
+    characters: [{ name: "蜂城 美麗", cv: "HONEY" }],
+    gem: "琥珀",
+    image: "cards/03_empress.webp", ogImage: "ogp/03.jpg",
+    upright:  { keywords: ["豊かさ", "愛情", "実り"], text: "", kuyaLine: "", voice: null },
+    reversed: { keywords: ["浪費", "過保護", "停滞"], text: "", kuyaLine: "", voice: null },
+    charVoice: null,
+  },
+  {
+    id: "04", numeral: "IV", nameEn: "THE EMPEROR", nameJa: "皇帝",
+    characters: [{ name: "若宮 征士郎", cv: "？？？" }],
+    gem: "ヘマタイト",
+    image: "cards/04_emperor.webp", ogImage: "ogp/04.jpg",
+    upright:  { keywords: ["責任", "統率", "安定"], text: "", kuyaLine: "", voice: null },
+    reversed: { keywords: ["頑固", "独断", "支配"], text: "", kuyaLine: "", voice: null },
+    charVoice: null,
+  },
+  {
+    id: "05", numeral: "V", nameEn: "THE HIEROPHANT", nameJa: "教皇",
+    characters: [{ name: "鈴鳴 拳士郎", cv: "ベルナックル" }],
+    gem: "カーネリアン",
+    image: "cards/05_hierophant.webp", ogImage: "ogp/05.jpg",
+    upright:  { keywords: ["信頼", "導き", "伝統"], text: "", kuyaLine: "", voice: null },
+    reversed: { keywords: ["形式主義", "反発", "独りよがり"], text: "", kuyaLine: "", voice: null },
+    charVoice: null,
+  },
+  {
+    id: "06", numeral: "VI", nameEn: "THE LOVERS", nameJa: "恋人",
+    characters: [{ name: "月怜 瑞穂", cv: "瑞浪 蓮" }, { name: "寿 律花", cv: "雛桜 律" }],
+    gem: "白蝶貝＋緋色の宝石",
+    image: "cards/06_lovers.webp", ogImage: "ogp/06.jpg",
+    upright:  { keywords: ["選択", "共鳴", "結びつき"], text: "", kuyaLine: "", voice: null },
+    reversed: { keywords: ["すれ違い", "迷い", "誘惑"], text: "", kuyaLine: "", voice: null },
+    charVoice: null,
+  },
+  {
+    id: "07", numeral: "VII", nameEn: "THE CHARIOT", nameJa: "戦車",
+    characters: [{ name: "瀬田 奏真", cv: "せいた" }],
+    gem: "タイガーアイ",
+    image: "cards/07_chariot.webp", ogImage: "ogp/07.jpg",
+    upright:  { keywords: ["前進", "勝利", "推進力"], text: "", kuyaLine: "", voice: null },
+    reversed: { keywords: ["暴走", "焦り", "停滞"], text: "", kuyaLine: "", voice: null },
+    charVoice: null,
+  },
+  {
+    id: "08", numeral: "VIII", nameEn: "STRENGTH", nameJa: "力",
+    characters: [{ name: "護乃 豪", cv: "森野 ベアー" }],
+    gem: "レッドジャスパー",
+    image: "cards/08_strength.webp", ogImage: "ogp/08.jpg",
+    upright:  { keywords: ["勇気", "忍耐", "内なる力"], text: "", kuyaLine: "", voice: null },
+    reversed: { keywords: ["弱気", "無理", "自信の揺らぎ"], text: "", kuyaLine: "", voice: null },
+    charVoice: null,
+  },
+  {
+    id: "09", numeral: "IX", nameEn: "THE HERMIT", nameJa: "隠者",
+    characters: [{ name: "月景 遼", cv: "スナイパー" }, { name: "一色 紗理", cv: "？？？" }],
+    gem: "エメラルド＋インペリアルトパーズ",
+    image: "cards/09_hermit.webp", ogImage: "ogp/09.jpg",
+    upright:  { keywords: ["探求", "内省", "静かな時間"], text: "", kuyaLine: "", voice: null },
+    reversed: { keywords: ["孤立", "閉ざす心", "頑なさ"], text: "", kuyaLine: "", voice: null },
+    charVoice: null,
+  },
+  {
+    id: "10", numeral: "X", nameEn: "WHEEL OF FORTUNE", nameJa: "運命の輪",
+    characters: [{ name: "弼辺 徹", cv: "今仁 いたる" }],
+    gem: "ラピスラズリ",
+    image: "cards/10_wheel_of_fortune.webp", ogImage: "ogp/10.jpg",
+    upright:  { keywords: ["転機", "好機", "巡り合わせ"], text: "", kuyaLine: "", voice: null },
+    reversed: { keywords: ["空回り", "予期せぬ変化", "タイミングのずれ"], text: "", kuyaLine: "", voice: null },
+    charVoice: null,
+  },
+  {
+    id: "11", numeral: "XI", nameEn: "JUSTICE", nameJa: "正義",
+    characters: [{ name: "嘉地 杏子", cv: "an-nzu" }],
+    gem: "ルビー",
+    image: "cards/11_justice.webp", ogImage: "ogp/11.jpg",
+    upright:  { keywords: ["公正", "均衡", "決断"], text: "", kuyaLine: "", voice: null },
+    reversed: { keywords: ["偏り", "不公平", "優柔不断"], text: "", kuyaLine: "", voice: null },
+    charVoice: null,
+  },
+  {
+    id: "12", numeral: "XII", nameEn: "THE HANGED MAN", nameJa: "吊された男",
+    characters: [{ name: "音染 悠理", cv: "大里 悠" }],
+    gem: "タンザナイト",
+    image: "cards/12_hanged_man.webp", ogImage: "ogp/12.jpg",
+    upright:  { keywords: ["忍耐", "視点の転換", "試練"], text: "", kuyaLine: "", voice: null },
+    reversed: { keywords: ["徒労", "あきらめ", "身動きの取れなさ"], text: "", kuyaLine: "", voice: null },
+    charVoice: null,
+  },
+  {
+    id: "13", numeral: "XIII", nameEn: "DEATH", nameJa: "死神",
+    characters: [{ name: "天宮 澪", cv: "猫宮 レイン" }],
+    gem: "キャッツアイ",
+    image: "cards/13_death.webp", ogImage: "ogp/13.jpg",
+    upright:  { keywords: ["終わりと再生", "区切り", "変化"], text: "", kuyaLine: "", voice: null },
+    reversed: { keywords: ["未練", "停滞", "変化への抵抗"], text: "", kuyaLine: "", voice: null },
+    charVoice: null,
+  },
+  {
+    id: "14", numeral: "XIV", nameEn: "TEMPERANCE", nameJa: "節制",
+    characters: [{ name: "振須 響", cv: "シャカ助（フリスク）" }],
+    gem: "ミントガーネット",
+    image: "cards/14_temperance.webp", ogImage: "ogp/14.jpg",
+    upright:  { keywords: ["調和", "節度", "バランス"], text: "", kuyaLine: "", voice: null },
+    reversed: { keywords: ["不均衡", "浪費", "無理のしすぎ"], text: "", kuyaLine: "", voice: null },
+    charVoice: null,
+  },
+  {
+    id: "15", numeral: "XV", nameEn: "THE DEVIL", nameJa: "悪魔",
+    characters: [{ name: "狐森 雪人", cv: "雪狐" }],
+    gem: "ブラックオパール",
+    image: "cards/15_devil.webp", ogImage: "ogp/15.jpg",
+    upright:  { keywords: ["執着", "誘惑", "迷い"], text: "", kuyaLine: "", voice: null },
+    reversed: { keywords: ["解放", "決別", "目覚め"], text: "", kuyaLine: "", voice: null },
+    charVoice: null,
+  },
+  {
+    id: "16", numeral: "XVI", nameEn: "THE TOWER", nameJa: "塔",
+    characters: [{ name: "晴山 樹", cv: "晴樹" }],
+    gem: "ルチルクォーツ",
+    image: "cards/16_tower.webp", ogImage: "ogp/16.jpg",
+    upright:  { keywords: ["転換", "衝撃", "突破"], text: "", kuyaLine: "", voice: null },
+    reversed: { keywords: ["回避", "崩れかけ", "先延ばし"], text: "", kuyaLine: "", voice: null },
+    charVoice: null,
+  },
+  {
+    id: "17", numeral: "XVII", nameEn: "THE STAR", nameJa: "星",
+    characters: [{ name: "黒崎 詩音", cv: "―" }],
+    gem: "スターサファイア",
+    image: "cards/17_star.webp", ogImage: "ogp/17.jpg",
+    upright:  { keywords: ["希望", "ひらめき", "癒し"], text: "", kuyaLine: "", voice: null },
+    reversed: { keywords: ["失望", "自信のゆらぎ", "理想とのずれ"], text: "", kuyaLine: "", voice: null },
+    charVoice: null,
+  },
+  {
+    id: "18", numeral: "XVIII", nameEn: "THE MOON", nameJa: "月",
+    characters: [{ name: "月惺 あめ", cv: "惺月" }],
+    gem: "ムーンストーン",
+    image: "cards/18_moon.webp", ogImage: "ogp/18.jpg",
+    upright:  { keywords: ["不安", "幻想", "揺らぎ"], text: "", kuyaLine: "", voice: null },
+    reversed: { keywords: ["霧が晴れる", "真実", "落ち着き"], text: "", kuyaLine: "", voice: null },
+    charVoice: null,
+  },
+  {
+    id: "19", numeral: "XIX", nameEn: "THE SUN", nameJa: "太陽",
+    characters: [{ name: "孤ヶ爪 ミヤコ", cv: "テトミヤ" }],
+    gem: "サンストーン",
+    image: "cards/19_sun.webp", ogImage: "ogp/19.jpg",
+    upright:  { keywords: ["成功", "活力", "祝福"], text: "", kuyaLine: "", voice: null },
+    reversed: { keywords: ["過信", "不調", "一時の曇り"], text: "", kuyaLine: "", voice: null },
+    charVoice: null,
+  },
+  {
+    id: "20", numeral: "XX", nameEn: "JUDGEMENT", nameJa: "審判",
+    characters: [{ name: "久遠 戒", cv: "？？？" }],
+    gem: "アレキサンドライト",
+    image: "cards/20_judgement.webp", ogImage: "ogp/20.jpg",
+    upright:  { keywords: ["復活", "決意", "覚醒"], text: "", kuyaLine: "", voice: null },
+    reversed: { keywords: ["後悔", "ためらい", "聞き逃した声"], text: "", kuyaLine: "", voice: null },
+    charVoice: null,
+  },
+  {
+    id: "21", numeral: "XXI", nameEn: "THE WORLD", nameJa: "世界",
+    characters: [
+      { name: "宵月 空夜", cv: "言峰 空也" },
+      { name: "狐森 雪人", cv: "雪狐" },
+      { name: "黒崎 詩音", cv: "―" },
+    ],
+    group: "トライスター",
+    gem: "三石（アクアマリン・ブラックオパール・スターサファイア）",
+    image: "cards/21_world.webp", ogImage: "ogp/21.jpg",
+    upright:  { keywords: ["完成", "達成", "一体感"], text: "", kuyaLine: "", voice: null },
+    reversed: { keywords: ["未完", "あと一歩", "停滞"], text: "", kuyaLine: "", voice: null },
+    charVoice: null,
+  },
+];
+
+/* 図鑑コンプリートで開放されるエクストラカード */
+const extraCard = {
+  id: "EX", nameEn: "LUNA", nameJa: "ルナ",
+  image: "cards/ex_luna.webp",
+  message: "", // ルナからの短いメッセージ【未定】
+};
+
+const CARD_BACK = "cards/back.webp";
+
+if (typeof module !== "undefined") {
+  module.exports = { SITE, REVERSED_RATE, tarotData, extraCard, CARD_BACK };
+}

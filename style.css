@@ -1,0 +1,175 @@
+/* =====================================================================
+   『空夜の占い』 スタイル（Tailwind CDN では書けない演出まわり）
+   ===================================================================== */
+
+html { scroll-behavior: smooth; }
+body { background: #060913; }
+
+/* ============ starfield（ポータルと同じ瞬き） ============ */
+.star {
+  position: absolute;
+  border-radius: 9999px;
+  background: #fff;
+  animation: twinkle var(--tw-dur, 3s) ease-in-out infinite;
+  animation-delay: var(--tw-delay, 0s);
+}
+@keyframes twinkle {
+  0%, 100% { opacity: .15; }
+  50%      { opacity: .9; }
+}
+
+/* ============ diagonal helpers（ポータル継承） ============ */
+.clip-slant-t { clip-path: polygon(0 3rem, 100% 0, 100% 100%, 0 100%); }
+.clip-tag     { clip-path: polygon(0 0, 100% 0, calc(100% - .9rem) 100%, 0 100%); }
+
+/* ============ screens ============ */
+.screen { animation: screenIn .35s ease both; }
+@keyframes screenIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ============ card（9:16・3D flip） ============ */
+.tcard {
+  position: relative;
+  aspect-ratio: 9 / 16;
+  perspective: 1200px;
+  -webkit-tap-highlight-color: transparent;
+}
+.tcard-inner {
+  position: absolute; inset: 0;
+  transform-style: preserve-3d;
+  transition: transform .6s cubic-bezier(.4, 0, .2, 1);
+}
+.tcard.flipped .tcard-inner { transform: rotateY(180deg); }
+.tcard.flipped.rev .tcard-inner { transform: rotateY(180deg) rotateZ(180deg); }
+
+.face {
+  position: absolute; inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid rgba(212, 175, 106, .55);
+  background: linear-gradient(160deg, #111A3A, #060913 70%);
+  box-shadow: 0 0 0 1px rgba(6, 9, 19, .8), 0 12px 32px -12px rgba(0, 0, 0, .8), 0 0 28px -8px rgba(212, 175, 106, .35);
+}
+.face.front { transform: rotateY(180deg); }
+.face img {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+  display: block;
+}
+/* 画像が無いときのプレースホルダー（裏面＝ルナ／表面＝番号と札名） */
+.face .ph {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: .25rem; text-align: center; padding: 8%;
+  color: rgba(212, 175, 106, .9);
+  user-select: none;
+}
+.face.back .ph::before {
+  content: "";
+  width: 46%; aspect-ratio: 1;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 35%, rgba(212,175,106,.85), rgba(212,175,106,.15) 60%, transparent 62%);
+  box-shadow: inset 10px -6px 0 0 #0B1026;
+  margin-bottom: 8%;
+}
+.face.back .ph { border: 1px dashed rgba(212, 175, 106, .35); border-radius: 8px; inset: 6%; }
+.face.back .ph .lbl { font-family: Cinzel, Oswald, serif; letter-spacing: .4em; font-size: clamp(8px, 1.4vw, 12px); margin-right: -.4em; }
+.face.front .ph .num { font-family: Cinzel, Oswald, serif; font-size: clamp(18px, 3.5vw, 36px); font-weight: 700; line-height: 1; }
+.face.front .ph .en  { font-family: Cinzel, Oswald, serif; font-size: clamp(7px, 1.2vw, 12px); letter-spacing: .2em; margin-top: .4rem; }
+.face.front .ph .ja  { font-size: clamp(9px, 1.4vw, 14px); color: rgba(255,255,255,.75); }
+.face.front .ph .chr { font-size: clamp(7px, 1.1vw, 11px); color: rgba(255,255,255,.45); margin-top: .5rem; }
+
+/* 結果画面・図鑑の札（逆位置は上下反転） */
+.card-view.is-reversed .face.front img,
+.card-view.is-reversed .face.front .ph { transform: rotate(180deg); }
+.card-view .tcard-inner { transform: rotateY(180deg); } /* 常に表 */
+.card-view .glow {
+  position: absolute; inset: -6%;
+  border-radius: 20px;
+  background: radial-gradient(ellipse at center, rgba(212,175,106,.28), transparent 70%);
+  filter: blur(14px);
+  pointer-events: none;
+}
+
+/* ============ fan（扇状に並ぶ裏面） ============ */
+.fan { overflow: hidden; }
+.fan .tcard {
+  position: absolute;
+  left: 50%; top: 14%;
+  width: clamp(84px, 22vw, 128px);
+  margin-left: calc(clamp(84px, 22vw, 128px) / -2);
+  cursor: pointer;
+  transition: transform .5s cubic-bezier(.4, 0, .2, 1), opacity .4s ease, filter .3s ease;
+  transform: translate(var(--x), var(--y)) rotate(var(--rot));
+  will-change: transform;
+}
+@media (hover: hover) {
+  .fan:not(.picking) .tcard:hover {
+    transform: translate(var(--x), calc(var(--y) - 18px)) rotate(var(--rot));
+    filter: drop-shadow(0 0 14px rgba(212,175,106,.5));
+  }
+}
+.fan.picking .tcard:not(.picked) { opacity: 0; pointer-events: none; }
+.fan .tcard.picked {
+  transform: translate(0, 10%) scale(1.6);
+  z-index: 10;
+  filter: drop-shadow(0 0 24px rgba(212,175,106,.55));
+}
+@media (min-width: 640px) {
+  .fan .tcard.picked { transform: translate(0, 12%) scale(1.8); }
+}
+
+/* ============ keywords / badges ============ */
+.kw {
+  display: inline-block;
+  border: 1px solid rgba(212,175,106,.5);
+  color: #D4AF6A;
+  padding: .25rem .75rem;
+  font-size: .8rem;
+  letter-spacing: .08em;
+}
+.pos-badge { clip-path: polygon(0 0, 100% 0, calc(100% - .7rem) 100%, 0 100%); }
+
+/* 空夜の一言（吹き出し） */
+.kuya-line {
+  position: relative;
+  border-left: 3px solid #D4AF6A;
+  background: rgba(11, 16, 38, .75);
+  padding: .9rem 1.1rem;
+}
+
+/* 全画面拡大（画像が無いときはプレースホルダー札をそのまま拡大） */
+#zoom .card-view { height: 88svh; aspect-ratio: 9 / 16; max-width: 92vw; }
+#zoom .card-view .tcard { height: 100%; width: 100%; }
+
+/* ============ dex ============ */
+.dex-cell { -webkit-tap-highlight-color: transparent; }
+.dex-cell.locked .tcard { filter: saturate(.6) brightness(.75); }
+.dex-cell .mark {
+  width: 1.4rem; height: 1.4rem;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: .65rem; font-weight: 700;
+  border: 1px solid rgba(212,175,106,.6);
+  color: #D4AF6A;
+}
+.dex-cell .mark.off { border-color: rgba(255,255,255,.18); color: rgba(255,255,255,.22); }
+
+/* EXTRA 開放演出（裏面が表を向く） */
+.extra-reveal .tcard-inner { transition-duration: 1.2s; }
+
+/* ============ reduced motion ============ */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .star { animation: none !important; }
+  .screen { animation: none !important; }
+  .tcard-inner { transition: none !important; }
+  .fan .tcard { transition: opacity .3s ease !important; }
+  .tcard.flipped .tcard-inner,
+  .tcard.flipped.rev .tcard-inner { transition: none !important; }
+  .fade-only { transition: opacity .3s ease !important; }
+}

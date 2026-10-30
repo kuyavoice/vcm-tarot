@@ -1,0 +1,16 @@
+# 内部メモ・ローカル設定（公開リポジトリに含めない）
+CLAUDE.md
+.claude/
+
+# 元画像（配信はWebP。PNGはローカル保管）
+*.png
+!ogp/*.png
+_src/
+
+# OGP生成用フォント（スクリプトが自動取得）
+scripts/fonts/
+
+# 生成物の中間ファイル
+ogp/_manifest.json
+*.log
+.DS_Store
