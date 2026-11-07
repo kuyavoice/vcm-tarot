@@ -556,6 +556,8 @@
 
   /* ---------- 今日のラッキー（要石の色／今日の相棒）＋ 背景 ---------- */
   const portraitUrl = (name) => portalCharacters[name] ? SITE.portalUrl + portalCharacters[name].img : "";
+  // 顔アップ（faces/{id}.webp・256px・透過）。無ければポータルの全身立ち絵にフォールバック
+  const faceUrl = (name) => portalCharacters[name] ? "faces/" + portalCharacters[name].img.replace(/_normal\.webp$/, ".webp") : "";
   const charUrl = (name) => portalCharacters[name] ? `${SITE.portalUrl}#character-${portalCharacters[name].id}` : SITE.portalUrl;
   const partnerLabel = (card) => card.group ? `${card.group}（${card.characters.map((c) => c.name).join("・")}）` : card.characters.map((c) => c.name).join("・");
   function renderLuck(card) {
@@ -572,8 +574,8 @@
     $("#lucky-name").textContent = card.gem;
     $("#buddy-name").textContent = partnerLabel(card);
     $("#buddy-link").href = charUrl(card.characters[0].name);
-    $("#buddy-imgs").innerHTML = card.characters.map((c) => portraitUrl(c.name)
-      ? `<img class="buddy-img" src="${esc(portraitUrl(c.name))}" alt="${esc(c.name)}" loading="lazy" decoding="async" onerror="this.classList.add('ph');this.removeAttribute('src');this.textContent='?'">`
+    $("#buddy-imgs").innerHTML = card.characters.map((c) => faceUrl(c.name)
+      ? `<img class="buddy-img" src="${esc(faceUrl(c.name))}" data-fallback="${esc(portraitUrl(c.name))}" alt="${esc(c.name)}" loading="lazy" decoding="async" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;this.dataset.fallback='';}else{this.classList.add('ph');this.removeAttribute('src');this.textContent='?';}">`
       : `<div class="buddy-img ph">?</div>`).join("");
   }
 
@@ -628,14 +630,22 @@
     g.fillStyle = "#fff"; fit(card.gem, tx, ly + 22, (px - pr) - 24 - tx, 30);
     g.fillStyle = "rgba(255,255,255,.55)"; g.font = "500 20px Oswald"; g.fillText("TODAY'S PARTNER", sx, ly + 90);
     g.fillStyle = "#fff"; fit(partnerLabel(card), sx, ly + 126, (px - pr) - 24 - sx, 30);
-    const por = await loadImg(portraitUrl(card.characters[0].name), true);
+    // 相棒の顔（faces/ の顔アップ。無ければポータルの立ち絵を CORS で）
+    const face = await loadImg(faceUrl(card.characters[0].name));
+    const por = face || await loadImg(portraitUrl(card.characters[0].name), true);
     if (por) {
       try {
+        g.fillStyle = "#111A3A"; g.beginPath(); g.arc(px, ly + 60, pr, 0, 7); g.fill();
         g.save(); g.beginPath(); g.arc(px, ly + 60, pr, 0, 7); g.clip();
-        const s = Math.max(pr * 2 / por.width, pr * 2 / por.height) * 1.6;
-        g.drawImage(por, px - por.width * s / 2, ly - 40, por.width * s, por.height * s); g.restore();
+        if (face) {
+          g.drawImage(por, px - pr, ly + 60 - pr, pr * 2, pr * 2);
+        } else {
+          const s = Math.max(pr * 2 / por.width, pr * 2 / por.height) * 1.6;
+          g.drawImage(por, px - por.width * s / 2, ly - 40, por.width * s, por.height * s);
+        }
+        g.restore();
         g.strokeStyle = "#D4AF6A"; g.lineWidth = 3; g.beginPath(); g.arc(px, ly + 60, pr, 0, 7); g.stroke();
-      } catch { /* CORS で描けないときは立ち絵なし */ }
+      } catch { /* 描けないときは顔なし */ }
     }
     g.textAlign = "center"; g.fillStyle = "#87CEEB"; g.font = "600 26px Oswald"; g.fillText("VOICE CONNECT MEMORIAL", W / 2, H - 120);
     g.fillStyle = "rgba(255,255,255,.5)"; g.font = "400 22px 'Noto Sans JP'"; g.fillText(`${SITE.hashtags.join("  ")}   ${SITE.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}`, W / 2, H - 80);
