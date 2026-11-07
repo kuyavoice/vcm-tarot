@@ -31,8 +31,30 @@ const SITE = {
 const REVERSED_RATE = 0.3;      // 逆位置の確率（仮・調整可）
 const NAVIGATOR_RATE = 0.03;    // 代理案内役が出る確率（navigators が空なら無効）
 
+/* 音（docs/素材リスト.md の C 項と同じファイル名。置くだけで鳴る。無いものは無音） */
+const AUDIO = {
+  bgmVolume: 0.5,
+  seVolume: 0.8,
+  bgm: {
+    main:    "audio/bgm/main.mp3",     // 入口・引く・図鑑
+    result:  "audio/bgm/result.mp3",   // 結果画面（無ければ main を続ける）
+    opening: "audio/bgm/opening.mp3",  // オープニング（無ければ main）
+  },
+  se: {
+    shuffle:   "audio/se/shuffle.mp3",
+    spread:    "audio/se/spread.mp3",
+    pick:      "audio/se/pick.mp3",
+    flip:      "audio/se/flip.mp3",
+    reveal:    "audio/se/reveal.mp3",
+    reversed:  "audio/se/reversed.mp3",
+    ui:        "audio/se/ui.mp3",
+    register:  "audio/se/register.mp3",
+    celebrate: "audio/se/celebrate.mp3",
+    extra:     "audio/se/extra.mp3",
+  },
+};
+
 /* 拡張枠（§10）。設定するだけで有効になる差し込み口 */
-const BGM_URL = null;           // 例: "audio/bgm.mp3"。null なら BGM ボタン非表示
 const KV_IMAGE = "kv.webp";     // 入口キービジュアル（16:9）
 const KV_VIDEO = "kv_loop.mp4"; // あれば動画、なければ静止画
 

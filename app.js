@@ -126,8 +126,9 @@
     save(LS.draws, draws);
     const dex = load(LS.dex, {});
     const dexKey = tarotData[draw.card].id + (draw.reversed ? "-r" : "-u");
-    if (!dex[dexKey]) { dex[dexKey] = key; save(LS.dex, dex); }
+    if (!dex[dexKey]) { dex[dexKey] = key; save(LS.dex, dex); newlyRegistered = true; }
   }
+  let newlyRegistered = false; // 結果画面に入った直後に register の音を鳴らす
   const hasDrawnToday = () => Boolean(load(LS.draws, {})[todayKey()]);
 
   /* ---------- 札の DOM 生成 ---------- */
@@ -273,27 +274,106 @@
   const endPointer = (e) => { zs.pointers.delete(e.pointerId); if (zs.pointers.size === 0) { zs.start = null; if (zs.scale === 1) { zs.x = 0; zs.y = 0; applyZoom(); } } else if (zs.pointers.size === 1) { const [p] = [...zs.pointers.values()]; zs.start = { x: p.x, y: p.y, tx: zs.x, ty: zs.y }; } };
   zoom.addEventListener("pointerup", endPointer); zoom.addEventListener("pointercancel", endPointer);
 
-  /* ---------- 音声の差し込み口（§10） ---------- */
+  /* ---------- 音（BGM・SE・ボイス）。AUDIO のファイル名で置くだけで鳴る ---------- */
+  const snd = {
+    exists: {},        // url → true/false（HEAD で確認）
+    unlocked: false,   // 最初のタップ後に true（ブラウザの自動再生制限）
+    muted: load(LS.bgm, false),
+    bgm: null, bgmKey: null, bgmUrl: null,
+    se: {},            // key → Audio（プリロード）
+    ducked: false,
+  };
+  async function probe(url) {
+    if (url in snd.exists) return snd.exists[url];
+    try { const r = await fetch(url, { method: "HEAD", cache: "no-store" }); snd.exists[url] = r.ok; }
+    catch { snd.exists[url] = false; }
+    return snd.exists[url];
+  }
+  // 画面ごとの曲（無ければ main）。切り替えは短いクロスフェード
+  function bgmFor(screen) {
+    const want = screen === "result" ? "result" : screen === "opening" ? "opening" : "main";
+    const url = AUDIO.bgm[want];
+    return snd.exists[url] ? { key: want, url } : (snd.exists[AUDIO.bgm.main] ? { key: "main", url: AUDIO.bgm.main } : null);
+  }
+  function fadeTo(audio, target, ms, done) {
+    const from = audio.volume, start = performance.now();
+    const step = (t) => {
+      const k = Math.min(1, (t - start) / ms);
+      audio.volume = from + (target - from) * k;
+      if (k < 1) requestAnimationFrame(step); else done?.();
+    };
+    requestAnimationFrame(step);
+  }
+  function setBgm(screen) {
+    const next = bgmFor(screen);
+    if (!next) return;
+    if (snd.bgm && snd.bgmKey === next.key) return;
+    const old = snd.bgm;
+    if (old) fadeTo(old, 0, 600, () => { old.pause(); old.src = ""; });
+    const a = new Audio(next.url); a.loop = next.key !== "opening"; a.volume = 0;
+    a.addEventListener("ended", () => { if (snd.bgm === a) { snd.bgm = null; snd.bgmKey = null; setBgm(currentScreen); } }); // opening が終わったら main へ
+    snd.bgm = a; snd.bgmKey = next.key; snd.bgmUrl = next.url;
+    if (snd.unlocked && !snd.muted) { a.play().catch(() => {}); fadeTo(a, snd.ducked ? AUDIO.bgmVolume * .3 : AUDIO.bgmVolume, 800); }
+  }
+  function syncBgmButton() {
+    const btn = $("#bgm-btn");
+    const hasBgm = Object.values(AUDIO.bgm).some((u) => snd.exists[u]);
+    btn.classList.toggle("hidden", !hasBgm);
+    btn.textContent = snd.muted ? "♪" : "♪ ON";
+    btn.classList.toggle("bg-gold", !snd.muted); btn.classList.toggle("text-night", !snd.muted);
+    btn.setAttribute("aria-pressed", String(!snd.muted));
+  }
+  $("#bgm-btn").addEventListener("click", () => {
+    snd.muted = !snd.muted; save(LS.bgm, snd.muted); syncBgmButton();
+    if (snd.muted) { if (snd.bgm) fadeTo(snd.bgm, 0, 300, () => snd.bgm?.pause()); }
+    else if (snd.bgm) { snd.bgm.play().catch(() => {}); fadeTo(snd.bgm, AUDIO.bgmVolume, 500); }
+  });
+  function playSe(key) {
+    const url = AUDIO.se[key]; if (!url || !snd.exists[url] || snd.muted || !snd.unlocked) return;
+    const base = snd.se[key] || (snd.se[key] = new Audio(url));
+    const a = base.cloneNode(); a.volume = AUDIO.seVolume; a.play().catch(() => {});
+  }
+  // 最初のタップ／キーで解錠（iOS・Chrome の自動再生制限）
+  function unlockAudio() {
+    if (snd.unlocked) return;
+    snd.unlocked = true;
+    if (snd.bgm && !snd.muted) { snd.bgm.play().catch(() => {}); fadeTo(snd.bgm, AUDIO.bgmVolume, 800); }
+    Object.keys(AUDIO.se).forEach((k) => { const u = AUDIO.se[k]; if (snd.exists[u] && !snd.se[k]) { snd.se[k] = new Audio(u); snd.se[k].preload = "auto"; } });
+  }
+  addEventListener("pointerdown", unlockAudio, { once: true, capture: true });
+  addEventListener("keydown", unlockAudio, { once: true, capture: true });
+  // タブが隠れたら止め、戻ったら再開
+  document.addEventListener("visibilitychange", () => {
+    if (!snd.bgm || snd.muted) return;
+    if (document.hidden) snd.bgm.pause(); else snd.bgm.play().catch(() => {});
+  });
+  // 起動時に存在確認（HEAD）。あるものだけ使う
+  let currentScreen = "entry";
+  (async () => {
+    await Promise.all([...Object.values(AUDIO.bgm), ...Object.values(AUDIO.se)].map(probe));
+    syncBgmButton();
+    setBgm(currentScreen);
+  })();
+
+  /* ---------- ボイス（§10）。再生中は BGM を下げる ---------- */
   let voiceAudio = null;
+  function duck(on) {
+    snd.ducked = on;
+    if (snd.bgm && !snd.muted) fadeTo(snd.bgm, on ? AUDIO.bgmVolume * .3 : AUDIO.bgmVolume, 400);
+  }
   function playVoice(src, next) {
     if (!src) return;
     voiceAudio?.pause();
     voiceAudio = new Audio(src);
-    voiceAudio.play().catch(() => {});
-    if (next) voiceAudio.addEventListener("ended", () => { voiceAudio = new Audio(next); voiceAudio.play().catch(() => {}); }, { once: true });
+    duck(true);
+    voiceAudio.play().catch(() => duck(false));
+    voiceAudio.addEventListener("ended", () => {
+      if (next) { voiceAudio = new Audio(next); voiceAudio.play().catch(() => duck(false)); voiceAudio.addEventListener("ended", () => duck(false), { once: true }); }
+      else duck(false);
+    }, { once: true });
   }
   // AI音声の表記はボイスが1本でも設定されていれば表示
   if (tarotData.some((c) => c.upright.voice || c.reversed.voice || c.charVoice)) $("#ai-voice-note").classList.remove("hidden");
-
-  /* ---------- BGM の差し込み口（§10） ---------- */
-  if (BGM_URL) {
-    const btn = $("#bgm-btn");
-    const bgm = new Audio(BGM_URL); bgm.loop = true; bgm.volume = .35;
-    let muted = load(LS.bgm, true);
-    const sync = () => { btn.textContent = muted ? "♪" : "♪ ON"; btn.classList.toggle("bg-gold", !muted); btn.classList.toggle("text-night", !muted); };
-    btn.classList.remove("hidden"); sync();
-    btn.addEventListener("click", () => { muted = !muted; save(LS.bgm, muted); muted ? bgm.pause() : bgm.play().catch(() => {}); sync(); });
-  }
 
   /* ---------- 入口のキービジュアル（動画があれば動画） ---------- */
   (function mountKv() {
@@ -318,6 +398,8 @@
   function show(name) {
     screens.forEach((s) => $(`#screen-${s}`).classList.toggle("hidden", s !== name));
     $("#bg-art").classList.toggle("hidden", name !== "result");
+    if (currentScreen !== name) playSe("ui");
+    currentScreen = name; setBgm(name);
     // 画面が切り替わったら開いているモーダルは閉じる
     dexModal.classList.add("hidden"); $("#share-modal").classList.add("hidden"); zoom.classList.add("hidden"); $("#cele").classList.add("hidden");
     document.body.style.overflow = "";
@@ -422,11 +504,11 @@
     // 山札 → シャッフル → 扇に広がる（この間のタップは無視）
     await wait(250);
     if (token !== fanToken) return;
-    fan.classList.add("shuffling");
+    fan.classList.add("shuffling"); playSe("shuffle");
     await wait(reduceMotion ? 100 : 1500);
     if (token !== fanToken) return;
     fan.classList.remove("shuffling", "stack");
-    fan.classList.add("spread");
+    fan.classList.add("spread"); playSe("spread");
     await wait(900);
     if (token !== fanToken) return;
     fan.classList.remove("spread");
@@ -436,7 +518,7 @@
     const fan = $("#fan");
     if (!fan.classList.contains("ready") || fan.classList.contains("picking")) return;
     fan.classList.add("picking");
-    el.classList.add("picked");
+    el.classList.add("picked"); playSe("pick");
     $("#draw-lead").textContent = "……来た。";
 
     const key = todayKey();
@@ -450,13 +532,13 @@
       <img src="${esc(card.image)}" alt="" decoding="async" onerror="this.style.opacity=0"><div class="holo"></div>`;
 
     await wait(600);            // 中央へ移動
-    el.classList.add("flipped"); // 0.6s で裏返る
+    el.classList.add("flipped"); playSe("flip"); // 0.6s で裏返る
     await wait(reduceMotion ? 200 : 380);
     const r = el.getBoundingClientRect();
-    burst(r.left + r.width / 2, r.top + r.height / 2);   // めくれた瞬間に粒子
+    burst(r.left + r.width / 2, r.top + r.height / 2); playSe("reveal");   // めくれた瞬間に粒子
     await wait(reduceMotion ? 0 : 320);
     if (draw.reversed) {
-      el.classList.add("rev");
+      el.classList.add("rev"); playSe("reversed");
       const dim = $("#dim"); dim.classList.remove("flash"); void dim.offsetWidth; dim.classList.add("flash"); // 画面が一瞬沈む
       await wait(reduceMotion ? 200 : 750);
     }
@@ -531,6 +613,7 @@
     $("#tilt-hint").classList.toggle("hidden", reduceMotion);
     $("#tilt-btn").classList.toggle("hidden", !needsTiltPermission || reduceMotion);
     renderLuck(card, key);
+    if (newlyRegistered) { newlyRegistered = false; setTimeout(() => playSe("register"), 500); }
 
     // Xシェア（§6）
     const shareUrl = `${SITE.url}share/${card.id}.html`;
@@ -742,7 +825,7 @@
   }
   function openCelebration(c) {
     $("#cele-label").textContent = c.label; $("#cele-rank").textContent = c.rank; $("#cele-sub").textContent = c.sub; $("#cele-msg").textContent = c.msg;
-    $("#cele").classList.remove("hidden");
+    $("#cele").classList.remove("hidden"); playSe("celebrate");
     const box = $(".cele-box"); box.style.animation = "none"; void box.offsetWidth; box.style.animation = "";
     setTimeout(() => burst(innerWidth / 2, innerHeight / 2, 140, 2.2), 250);
     setTimeout(() => burst(innerWidth / 2 - 120, innerHeight / 2 - 60, 60, 2), 650);
@@ -855,7 +938,7 @@
     view.addEventListener("click", () => openZoom({ image: extraCard.image, nameEn: extraCard.nameEn, nameJa: extraCard.nameJa }, false));
     if (!seen) {
       // 初回だけ「裏面のルナが表を向く」演出
-      setTimeout(() => { $(".tcard", box).classList.add("flipped"); save(LS.extra, true); }, 600);
+      setTimeout(() => { $(".tcard", box).classList.add("flipped"); playSe("extra"); save(LS.extra, true); }, 600);
     }
   }
   const dexModal = $("#dex-modal");
@@ -981,6 +1064,7 @@
     buildOpening();
     opening.classList.remove("hidden", "done");
     document.body.style.overflow = "hidden";
+    currentScreen = "opening"; setBgm("opening");
     const slides = [...opening.querySelectorAll(".slide")];
     const dialog = $(".dialog", opening);
     for (let i = 0; i < slides.length; i++) {
@@ -1003,6 +1087,7 @@
     try { sessionStorage.setItem("vcm-tarot:intro", "1"); } catch {}
     document.body.style.overflow = "";
     opening.classList.add("done");
+    currentScreen = "entry"; setBgm("entry");
     setTimeout(() => { opening.classList.add("hidden"); $("#opening-slides").innerHTML = ""; }, 1100);
     // そのまま札を引く画面へ（当日引いた済みなら入口に戻る）
     const next = hasDrawnToday() ? "#entry" : "#draw";
