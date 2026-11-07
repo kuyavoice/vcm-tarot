@@ -319,7 +319,7 @@
     screens.forEach((s) => $(`#screen-${s}`).classList.toggle("hidden", s !== name));
     $("#bg-art").classList.toggle("hidden", name !== "result");
     // 画面が切り替わったら開いているモーダルは閉じる
-    dexModal.classList.add("hidden"); $("#share-modal").classList.add("hidden"); zoom.classList.add("hidden");
+    dexModal.classList.add("hidden"); $("#share-modal").classList.add("hidden"); zoom.classList.add("hidden"); $("#cele").classList.add("hidden");
     document.body.style.overflow = "";
     $('[data-nav="dex"]').classList.toggle("text-gold", name === "dex");
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -348,7 +348,45 @@
     $("#navigator-tag").textContent = nav?.name || "宵月 空夜";
     $("#btn-draw").textContent = todays ? "今日の一枚を見る" : "今日の一枚を引く";
     $("#btn-draw").setAttribute("href", todays ? "#result" : "#draw");
+    // 今日の札のミニ表示（引いた済みの日だけ）
+    const mini = $("#today-mini");
+    if (todays) {
+      const card = tarotData[todays.card], side = todays.reversed ? card.reversed : card.upright;
+      $(".mini", mini).classList.toggle("rev", todays.reversed);
+      $(".mini img", mini).src = thumbOf(card.image);
+      $(".mini-date", mini).textContent = todayKey().replace(/-/g, ".");
+      $(".mini-num", mini).textContent = card.numeral;
+      $(".mini-name", mini).textContent = `${card.nameEn}　${card.nameJa}`;
+      const pos = $(".mini-pos", mini);
+      pos.textContent = todays.reversed ? "逆位置" : "正位置";
+      pos.className = `mini-pos font-jp text-[10px] ml-2 px-1.5 py-0.5 ${todays.reversed ? "bg-deepblue text-accent border border-accent/50" : "bg-gold text-night"}`;
+      $(".mini-kw", mini).textContent = (side.keywords || []).join("・");
+    }
+    mini.classList.toggle("hidden", !todays);
+    renderA2hs();
   }
+
+  /* ---------- ホーム画面に追加（PWA） ---------- */
+  let installPrompt = null;
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; renderA2hs(); });
+  function renderA2hs() {
+    const box = $("#a2hs"); if (!box) return;
+    const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+    const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) && !window.MSStream;
+    const dismissed = load("vcm-tarot:a2hs", false);
+    const showBtn = Boolean(installPrompt) && !standalone;
+    const showIos = isIos && !standalone && !dismissed;
+    $("#a2hs-btn").classList.toggle("hidden", !showBtn);
+    $("#a2hs-ios").classList.toggle("hidden", !showIos);
+    box.classList.toggle("hidden", !(showBtn || showIos));
+  }
+  $("#a2hs-btn").addEventListener("click", async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    try { await installPrompt.userChoice; } catch {}
+    installPrompt = null; renderA2hs();
+  });
+  addEventListener("appinstalled", () => { installPrompt = null; renderA2hs(); });
 
   /* ---------- DRAW（扇状の裏面 → めくり） ---------- */
   let fanToken = 0;
@@ -433,11 +471,11 @@
   let particles = [], fxRaf = 0;
   function resizeFx() { fx.width = innerWidth * devicePixelRatio; fx.height = innerHeight * devicePixelRatio; }
   resizeFx(); addEventListener("resize", resizeFx);
-  function burst(x, y, n = 70) {
+  function burst(x, y, n = 70, power = 1) {
     if (reduceMotion) return;
     for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2, v = 1 + Math.random() * 4;
-      particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1.2, life: 1, size: 1 + Math.random() * 2.5, gold: Math.random() < .7 });
+      const a = Math.random() * Math.PI * 2, v = (1 + Math.random() * 4) * power;
+      particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1.2 * power, life: 1, size: (1 + Math.random() * 2.5) * Math.min(power, 1.4), gold: Math.random() < .7 });
     }
     if (!fxRaf) fxRaf = requestAnimationFrame(tickFx);
   }
@@ -527,9 +565,9 @@
     document.documentElement.style.setProperty("--lucky", colors[0]);
     document.documentElement.style.setProperty("--lucky-bg", luckyBg);
     const bg = $("#bg-img");
-    bg.style.opacity = 0;
-    bg.onload = () => { bg.style.opacity = .5; };
-    bg.onerror = () => { bg.style.opacity = 0; };
+    bg.classList.remove("on");
+    bg.onload = () => bg.classList.add("on");
+    bg.onerror = () => bg.classList.remove("on");
     bg.src = card.image;
     $("#lucky-name").textContent = card.gem;
     $("#buddy-name").textContent = partnerLabel(card);
@@ -660,7 +698,49 @@
     renderStats(count);
     calMonth = todayKey().slice(0, 7); calSel = null;
     renderCal();
+    checkCelebration(count);
   }
+
+  /* ---------- 祝福演出（称号到達・連続記録の節目・コンプリート。各一度だけ） ---------- */
+  function checkCelebration(dexCount) {
+    const seen = load("vcm-tarot:cele", null);
+    let ri = 0; ranks.forEach((r, i) => { if (dexCount >= r.min) ri = i; });
+    const streak = streakOf(load(LS.draws, {}));
+    const milestones = Object.keys(celebrations.streak).map(Number).sort((a, b) => a - b);
+    if (!seen) { // 初回は現状を記録するだけ（いきなり祝わない）
+      save("vcm-tarot:cele", { rank: ri, streaks: milestones.filter((m) => streak >= m) });
+      return;
+    }
+    let show = null;
+    if (ri > (seen.rank ?? 0)) {
+      const r = ranks[ri];
+      show = ri === ranks.length - 1
+        ? { label: "ALL 44 COLLECTED", rank: r.ja, sub: r.en, msg: celebrations.rank[ri] || "" }
+        : { label: "NEW TITLE", rank: r.ja, sub: r.en, msg: celebrations.rank[ri] || "" };
+      seen.rank = ri;
+    } else {
+      const m = milestones.filter((m) => streak >= m && !(seen.streaks || []).includes(m)).pop();
+      if (m) {
+        const c = celebrations.streak[m];
+        show = { label: `${m} DAYS IN A ROW`, rank: `連続 ${m} 日`, sub: c.en, msg: c.msg };
+        seen.streaks = [...(seen.streaks || []), m];
+      }
+    }
+    // 祝うのは一度に一つ。称号と重なった連続の節目は、次に図鑑を開いたときに祝う
+    save("vcm-tarot:cele", seen);
+    if (show) openCelebration(show);
+  }
+  function openCelebration(c) {
+    $("#cele-label").textContent = c.label; $("#cele-rank").textContent = c.rank; $("#cele-sub").textContent = c.sub; $("#cele-msg").textContent = c.msg;
+    $("#cele").classList.remove("hidden");
+    const box = $(".cele-box"); box.style.animation = "none"; void box.offsetWidth; box.style.animation = "";
+    setTimeout(() => burst(innerWidth / 2, innerHeight / 2, 140, 2.2), 250);
+    setTimeout(() => burst(innerWidth / 2 - 120, innerHeight / 2 - 60, 60, 2), 650);
+    setTimeout(() => burst(innerWidth / 2 + 120, innerHeight / 2 - 60, 60, 2), 900);
+  }
+  const closeCelebration = () => $("#cele").classList.add("hidden");
+  $("#cele-close").addEventListener("click", closeCelebration);
+  $("#cele").addEventListener("click", (e) => { if (e.target === $("#cele")) closeCelebration(); });
 
   /* ---------- 連続日数・称号 ---------- */
   function streakOf(draws) {
@@ -799,6 +879,7 @@
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     if (!zoom.classList.contains("hidden")) closeZoom();
+    else if (!$("#cele").classList.contains("hidden")) closeCelebration();
     else if (!$("#share-modal").classList.contains("hidden")) closeShare();
     else if (!dexModal.classList.contains("hidden")) closeDexModal();
   });

@@ -283,6 +283,24 @@ const ranks = [
   { min: 44, ja: "星繋ぎ",   en: "STAR CONNECTOR" },
 ];
 
+/* 祝福演出（図鑑を開いたとき一度だけ）【文言はドラフト】 */
+const celebrations = {
+  // 称号到達: ranks の index をキーに
+  rank: {
+    1: "11枚の札が、あなたの星図に灯りました。",
+    2: "22枚。半分の星が、あなたの手の中に。",
+    3: "33枚。夜空の輪郭が、もう見えてきました。",
+    4: "すべての星が繋がりました。札の裏で見守っていた人が、こちらを向きます。",
+  },
+  // 連続日数の節目
+  streak: {
+    7:   { en: "ONE WEEK OF STARS",   msg: "一週間、毎日ここに来てくれました。空夜も、ちょっと嬉しそうです。" },
+    30:  { en: "ONE MONTH OF STARS",  msg: "ひと月ぶんの星。あなたの夜は、もう星図になっています。" },
+    100: { en: "100 DAYS OF STARS",   msg: "百日。ここまで通ってくれた人に、空夜は言葉を探しています。" },
+    365: { en: "ONE YEAR OF STARS",   msg: "一年。空夜と、ルナと、あなたの星が一周しました。" },
+  },
+};
+
 /* 公式ポータルのキャラ番号と立ち絵（「今日の相棒」の導線。characterData の並びと同じ） */
 const portalCharacters = {
   "宵月 空夜": { id: "01", img: "kuya_normal.webp" },     "狐森 雪人": { id: "02", img: "yukihito_normal.webp" },

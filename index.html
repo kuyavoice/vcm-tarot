@@ -14,6 +14,11 @@
   <meta name="twitter:image" content="https://kuyavoice.github.io/vcm-tarot/ogp.jpg">
   <link rel="canonical" href="https://kuyavoice.github.io/vcm-tarot/">
   <meta name="theme-color" content="#060913">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="空夜の占い">
   <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><polygon points="0,0 64,0 50,64 0,64" fill="%23D4AF6A"/><text x="28" y="45" font-family="Arial,sans-serif" font-weight="bold" font-size="30" text-anchor="middle" fill="%23060913">VC</text></svg>'>
 
   <!-- Google Fonts（ポータルと同じ Oswald / Noto Sans JP ＋ 札名用 Cinzel） -->
@@ -109,6 +114,17 @@
             <span class="absolute -top-3 left-4 clip-tag bg-gold text-night font-jp font-bold text-[11px] px-2.5 py-0.5 tracking-wider" id="navigator-tag">宵月 空夜</span>
           </div>
 
+          <!-- 引いた済みの日だけ: 今日の札のミニ表示 -->
+          <a id="today-mini" href="#result" class="today-mini hidden w-full max-w-xl text-left">
+            <div class="mini"><img alt="" decoding="async"></div>
+            <div class="min-w-0 flex-1">
+              <p class="font-en text-[10px] tracking-[.3em] text-white/45">TODAY · <span class="mini-date"></span></p>
+              <p class="font-jp font-bold text-sm leading-snug"><span class="font-tarot text-gold mr-1 mini-num"></span><span class="mini-name"></span><span class="mini-pos font-jp text-[10px] ml-2 px-1.5 py-0.5"></span></p>
+              <p class="font-jp text-[11px] text-white/45 mini-kw"></p>
+            </div>
+            <span class="font-en text-[10px] tracking-widest text-gold">VIEW ›</span>
+          </a>
+
           <div class="flex flex-col sm:flex-row items-center gap-3 mt-3 w-full sm:w-auto">
             <a href="#draw" id="btn-draw" class="clip-tag w-full sm:w-auto text-center bg-gold text-night font-jp font-bold tracking-widest px-10 py-4 hover:bg-white transition-colors">
               今日の一枚を引く
@@ -118,6 +134,12 @@
             </a>
           </div>
           <p class="font-jp text-[11px] text-white/40 leading-relaxed">本編とは別のIF・お祭り企画です。札は日本時間の0時に切り替わります。</p>
+
+          <!-- ホーム画面に追加（インストール済み・対応外では非表示） -->
+          <div id="a2hs" class="hidden mt-2 flex flex-col items-center gap-2">
+            <button id="a2hs-btn" class="hidden font-jp text-[11px] tracking-wider text-accent/80 border border-accent/40 px-3 py-1.5 hover:bg-accent hover:text-night transition-colors">ホーム画面に追加して、毎日ひらく</button>
+            <p id="a2hs-ios" class="hidden font-jp text-[11px] text-white/40 leading-relaxed">ホーム画面に追加すると、アプリのように開けます： 共有ボタン <span class="font-en text-white/60">⎙</span> → 「ホーム画面に追加」</p>
+          </div>
         </div>
       </div>
     </section>
@@ -305,6 +327,18 @@
     <div id="zoom-body"></div>
     <span class="zoom-hint">PINCH / SCROLL TO ZOOM · DOUBLE TAP</span>
     <button id="zoom-close" aria-label="閉じる" class="absolute top-4 right-4 w-11 h-11 border border-white/30 font-en text-xl hover:bg-gold hover:text-night hover:border-gold transition-colors">✕</button>
+  </div>
+
+  <!-- 祝福演出（称号到達・連続記録の節目・コンプリート） -->
+  <div id="cele" class="hidden">
+    <div class="cele-box">
+      <div class="cele-ring"></div>
+      <p id="cele-label" class="font-en text-[10px] tracking-[.45em] text-accent -mr-[.45em]"></p>
+      <p id="cele-rank" class="cele-rank mt-2"></p>
+      <p id="cele-sub" class="font-tarot text-xs tracking-[.3em] text-gold/80 mt-1"></p>
+      <p id="cele-msg" class="font-jp text-sm text-white/80 mt-4 leading-relaxed"></p>
+      <button id="cele-close" class="clip-tag mt-6 bg-gold text-night font-jp font-bold text-xs tracking-widest px-6 py-2.5">閉じる</button>
+    </div>
   </div>
 
   <!-- 結果カード画像（1080×1920）の保存・共有 -->
