@@ -221,6 +221,10 @@ body { background: #060913; }
 .buddy-img.ph { display: flex; align-items: center; justify-content: center; color: rgba(212,175,106,.6); font-family: Cinzel, serif; }
 #share-modal img { max-height: 70svh; max-width: 92vw; box-shadow: 0 20px 60px -20px rgba(0,0,0,.9); }
 
+/* 正逆のヘルプ（?ボタン） */
+.pos-help { width: 1.4rem; height: 1.4rem; border-radius: 9999px; border: 1px solid rgba(255,255,255,.3); color: rgba(255,255,255,.6); font-family: Oswald, sans-serif; font-size: .75rem; line-height: 1; display: inline-flex; align-items: center; justify-content: center; transition: color .2s, border-color .2s; }
+.pos-help:hover, .pos-help[aria-expanded="true"] { color: #D4AF6A; border-color: #D4AF6A; }
+
 /* ============ keywords / badges ============ */
 .kw {
   display: inline-block;
@@ -241,6 +245,12 @@ body { background: #060913; }
 }
 
 /* 全画面拡大（画像が無いときはプレースホルダー札をそのまま拡大） */
+#zoom { touch-action: none; overscroll-behavior: contain; }
+#zoom-body { transform-origin: center; will-change: transform; }
+#zoom.zoomed { cursor: grab; }
+#zoom.zoomed:active { cursor: grabbing; }
+#zoom .zoom-hint { position: absolute; bottom: 1rem; left: 50%; transform: translateX(-50%); font-family: Oswald, sans-serif; font-size: 10px; letter-spacing: .3em; color: rgba(255,255,255,.35); pointer-events: none; }
+#zoom.zoomed .zoom-hint { opacity: 0; }
 #zoom .card-view { height: 88svh; aspect-ratio: 9 / 16; max-width: 92vw; }
 #zoom .card-view .tcard { height: 100%; width: 100%; }
 

@@ -131,7 +131,11 @@
   const hasDrawnToday = () => Boolean(load(LS.draws, {})[todayKey()]);
 
   /* ---------- 札の DOM 生成 ---------- */
-  function cardMarkup(card, { faceUp = false, extraClass = "" } = {}) {
+  // 図鑑・扇用の軽量サムネ（cards/thumb/）。scripts/build_thumbs.py で生成
+  const thumbOf = (path) => path.replace(/^cards\//, "cards/thumb/");
+  function cardMarkup(card, { faceUp = false, extraClass = "", thumb = false } = {}) {
+    const src = (p) => esc(thumb ? thumbOf(p) : p);
+    const lazy = thumb ? ' loading="lazy"' : "";
     const frontPh = card
       ? `<div class="ph">
            <span class="num">${esc(card.numeral)}</span>
@@ -139,14 +143,14 @@
            <span class="ja">${esc(card.nameJa)}</span>
            <span class="chr">${esc(card.characters ? card.characters.map((c) => c.name).join("／") : "")}</span>
          </div>
-         <img src="${esc(card.image)}" alt="${esc(card.nameEn)} ${esc(card.nameJa)}" decoding="async" onerror="this.style.opacity=0">`
+         <img src="${src(card.image)}" alt="${esc(card.nameEn)} ${esc(card.nameJa)}" decoding="async"${lazy} onerror="this.style.opacity=0">`
       : "";
     return `
       <div class="tcard ${faceUp ? "flipped" : ""} ${extraClass}">
         <div class="tilt"><div class="tcard-inner">
           <div class="face back">
             <div class="ph"><span class="lbl">LUNA</span></div>
-            <img src="${esc(CARD_BACK)}" alt="" decoding="async" onerror="this.style.opacity=0">
+            <img src="${src(CARD_BACK)}" alt="" decoding="async"${lazy} onerror="this.style.opacity=0">
           </div>
           <div class="face front">${frontPh}${card ? '<div class="holo"></div>' : ""}</div>
         </div></div>
@@ -183,8 +187,12 @@
           </div>
           <div class="flex flex-wrap items-center gap-3">
             <span class="pos-badge ${reversed ? "bg-deepblue text-accent border border-accent/50" : "bg-gold text-night"} font-jp font-bold text-xs px-3 py-1 tracking-wider">${posLabel}<span class="font-en ml-2 opacity-70">${posEn}</span></span>
+            <button class="pos-help" type="button" aria-label="正位置・逆位置とは" aria-expanded="false">?</button>
             ${card.group ? `<span class="font-jp text-xs text-white/50">${esc(card.group)}</span>` : ""}
           </div>
+          <p class="pos-help-text hidden font-jp text-[12px] leading-relaxed text-white/60 border-l-2 border-white/15 pl-3">
+            札が上向きに出れば<span class="text-gold">正位置</span>＝札の意味がそのまま届きます。上下さかさまに出れば<span class="text-accent">逆位置</span>＝意味が弱まったり、裏返ったり、内側に向くと読みます。どちらが良い・悪いではなく、今日の自分を映す向きです。
+          </p>
           <p class="font-jp text-sm leading-relaxed">${chars}</p>
           ${kws ? `<div class="flex flex-wrap gap-2">${kws}</div>` : ""}
           ${side.text ? `<p class="font-jp text-sm leading-[1.9] text-white/80 whitespace-pre-line">${esc(side.text)}</p>` : ""}
@@ -198,6 +206,9 @@
         </div>
       </div>`;
 
+    // 正逆のヘルプ
+    const help = $(".pos-help", container), helpText = $(".pos-help-text", container);
+    help.addEventListener("click", () => { const open = helpText.classList.toggle("hidden"); help.setAttribute("aria-expanded", String(!open)); });
     // 拡大
     const view = $(".card-view", container);
     view.addEventListener("click", () => openZoom(card, reversed));
@@ -208,13 +219,59 @@
 
   /* ---------- 全画面拡大 ---------- */
   const zoom = $("#zoom"), zoomBody = $("#zoom-body");
+  const zs = { scale: 1, x: 0, y: 0, pointers: new Map(), start: null, moved: false };
+  function applyZoom() {
+    zoomBody.style.transform = `translate(${zs.x}px, ${zs.y}px) scale(${zs.scale})`;
+    zoom.classList.toggle("zoomed", zs.scale > 1.01);
+  }
+  function resetZoom() { zs.scale = 1; zs.x = 0; zs.y = 0; zs.pointers.clear(); zs.start = null; applyZoom(); }
+  function zoomAt(factor, cx, cy) {
+    const next = Math.min(4, Math.max(1, zs.scale * factor));
+    const k = next / zs.scale;
+    // 指先（カーソル）の位置を中心に拡大
+    const ox = cx - innerWidth / 2, oy = cy - innerHeight / 2;
+    zs.x = ox - (ox - zs.x) * k; zs.y = oy - (oy - zs.y) * k; zs.scale = next;
+    if (zs.scale === 1) { zs.x = 0; zs.y = 0; }
+    applyZoom();
+  }
   function openZoom(card, reversed) {
     zoomBody.innerHTML = `<div class="card-view ${reversed ? "is-reversed" : ""} relative">${cardMarkup(card, { faceUp: true })}</div>`;
+    resetZoom();
     zoom.classList.remove("hidden");
   }
-  function closeZoom() { zoom.classList.add("hidden"); zoomBody.innerHTML = ""; }
+  function closeZoom() { zoom.classList.add("hidden"); zoomBody.innerHTML = ""; resetZoom(); }
   $("#zoom-close").addEventListener("click", closeZoom);
-  zoom.addEventListener("click", (e) => { if (e.target === zoom) closeZoom(); });
+  zoom.addEventListener("click", (e) => { if (e.target === zoom && !zs.moved) closeZoom(); });
+  zoom.addEventListener("wheel", (e) => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
+  zoom.addEventListener("dblclick", (e) => { if (zs.scale > 1) resetZoom(); else zoomAt(2.5, e.clientX, e.clientY); });
+  zoom.addEventListener("pointerdown", (e) => {
+    zs.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    zs.moved = false;
+    if (zs.pointers.size === 1) zs.start = { x: e.clientX, y: e.clientY, tx: zs.x, ty: zs.y };
+    if (zs.pointers.size === 2) {
+      const [a, b] = [...zs.pointers.values()];
+      zs.start = { dist: Math.hypot(a.x - b.x, a.y - b.y), scale: zs.scale, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, tx: zs.x, ty: zs.y };
+    }
+    zoom.setPointerCapture?.(e.pointerId);
+  });
+  zoom.addEventListener("pointermove", (e) => {
+    if (!zs.pointers.has(e.pointerId)) return;
+    zs.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (zs.pointers.size === 2 && zs.start?.dist) {
+      const [a, b] = [...zs.pointers.values()];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      const next = Math.min(4, Math.max(1, zs.start.scale * dist / zs.start.dist));
+      const k = next / zs.start.scale, ox = zs.start.cx - innerWidth / 2, oy = zs.start.cy - innerHeight / 2;
+      zs.x = ox - (ox - zs.start.tx) * k; zs.y = oy - (oy - zs.start.ty) * k; zs.scale = next;
+      zs.moved = true; applyZoom();
+    } else if (zs.pointers.size === 1 && zs.start && zs.scale > 1) {
+      zs.x = zs.start.tx + (e.clientX - zs.start.x); zs.y = zs.start.ty + (e.clientY - zs.start.y);
+      if (Math.abs(e.clientX - zs.start.x) + Math.abs(e.clientY - zs.start.y) > 4) zs.moved = true;
+      applyZoom();
+    }
+  });
+  const endPointer = (e) => { zs.pointers.delete(e.pointerId); if (zs.pointers.size === 0) { zs.start = null; if (zs.scale === 1) { zs.x = 0; zs.y = 0; applyZoom(); } } else if (zs.pointers.size === 1) { const [p] = [...zs.pointers.values()]; zs.start = { x: p.x, y: p.y, tx: zs.x, ty: zs.y }; } };
+  zoom.addEventListener("pointerup", endPointer); zoom.addEventListener("pointercancel", endPointer);
 
   /* ---------- 音声の差し込み口（§10） ---------- */
   let voiceAudio = null;
@@ -305,7 +362,9 @@
     const spread = window.innerWidth < 640 ? 9 : 7; // 1枚あたりの角度
     const radius = window.innerWidth < 640 ? 320 : 460;
     const sx = window.innerWidth < 640 ? 70 : 110;   // シャッフルで抜く幅
-    fan.innerHTML = Array.from({ length: n }, (_, i) => cardMarkup(null)).join("");
+    fan.innerHTML = Array.from({ length: n }, (_, i) => cardMarkup(null, { thumb: true })).join("");
+    // めくった瞬間に絵が出るよう、今日の札を裏で読み込んでおく
+    const pre = new Image(); pre.decoding = "async"; pre.src = tarotData[drawFor(todayKey()).card].image;
     [...fan.children].forEach((el, i) => {
       const a = (i - (n - 1) / 2) * spread;
       const rad = a * Math.PI / 180;
@@ -582,7 +641,7 @@
       const known = Boolean(u || r);
       return `
         <button class="dex-cell ${known ? "" : "locked"} text-left group" data-id="${card.id}" ${known ? "" : "disabled"} aria-label="${known ? card.nameJa : "未登録"}">
-          <div class="relative">${cardMarkup(card, { faceUp: known })}</div>
+          <div class="relative">${cardMarkup(card, { faceUp: known, thumb: true })}</div>
           <div class="mt-2 flex items-center justify-between gap-1">
             <div class="min-w-0">
               <p class="font-tarot text-[10px] text-gold/80 tracking-widest leading-none">${esc(card.numeral)}</p>
