@@ -96,6 +96,62 @@ body { background: #060913; }
   pointer-events: none;
 }
 
+/* ============ opening（初回訪問時の Ken Burns スライドショー） ============ */
+#opening { position: fixed; inset: 0; z-index: 100; background: #060913; overflow: hidden; cursor: pointer; }
+#opening.hidden { display: none; }
+#opening.done { transition: opacity 1s ease; opacity: 0; pointer-events: none; }
+#opening .slide { position: absolute; inset: 0; opacity: 0; transition: opacity 1.2s ease; }
+#opening .slide.on { opacity: 1; }
+#opening .art { position: absolute; inset: -6%; transform-origin: center; }
+#opening .slide.on .art { animation: kb var(--kb-dur, 5.5s) ease-out forwards; }
+@keyframes kb {
+  from { transform: scale(1) translate(var(--kb-from, 0, 0)); }
+  to   { transform: scale(1.14) translate(var(--kb-to, 0, -2%)); }
+}
+#opening .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#opening .ph-1 { background: radial-gradient(ellipse at 50% 110%, #1b2a5e 0%, #0B1026 40%, #060913 80%); }
+#opening .ph-2 { background: linear-gradient(180deg, #060913 0%, #111A3A 55%, #2a2140 100%); }
+#opening .ph-3 { background: radial-gradient(ellipse at 50% 60%, #3a2a16 0%, #1a1424 35%, #060913 75%); }
+#opening .vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(6,9,19,.85) 100%); }
+#opening .cap {
+  position: absolute; left: 0; right: 0; bottom: 18%;
+  text-align: center; padding: 0 2rem;
+  opacity: 0; transform: translateY(10px);
+  transition: opacity .9s ease .6s, transform .9s ease .6s;
+}
+#opening .slide.on .cap { opacity: 1; transform: none; }
+#opening .cap .en { font-family: Cinzel, Oswald, serif; letter-spacing: .4em; font-size: 11px; color: #D4AF6A; margin-right: -.4em; }
+#opening .cap .ja { font-weight: 700; font-size: clamp(18px, 4.6vw, 30px); line-height: 1.6; text-shadow: 0 2px 24px rgba(6,9,19,.9); margin-top: .5rem; }
+#opening .candle {
+  position: absolute; left: 50%; bottom: 36%; width: 40vmin; height: 40vmin; margin-left: -20vmin; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,190,90,.35) 0%, rgba(255,160,60,.12) 35%, transparent 65%);
+  animation: flicker 2.2s ease-in-out infinite; filter: blur(6px);
+}
+@keyframes flicker {
+  0%, 100% { transform: scale(1); opacity: .9; }
+  30%      { transform: scale(1.06) translateX(1%); opacity: 1; }
+  60%      { transform: scale(.96) translateX(-1%); opacity: .8; }
+}
+#opening .shooting {
+  position: absolute; top: 10%; left: 70%; width: 2px; height: 2px; background: #fff; border-radius: 50%;
+  box-shadow: 0 0 6px 2px rgba(255,255,255,.6); animation: shoot 6s linear infinite; opacity: 0;
+}
+#opening .shooting::after { content: ""; position: absolute; right: 0; top: 0; width: 120px; height: 1px; background: linear-gradient(90deg, transparent, #fff); transform-origin: right; transform: rotate(-20deg); }
+@keyframes shoot { 0% { opacity: 0; transform: translate(0,0); } 5% { opacity: 1; } 20% { opacity: 0; transform: translate(-220px, 80px); } 100% { opacity: 0; } }
+#opening .dialog {
+  position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%); width: min(92vw, 560px);
+  border: 1px solid rgba(212,175,106,.45); background: rgba(11,16,38,.72); backdrop-filter: blur(6px);
+  padding: 1.1rem 1.2rem 1rem; opacity: 0; transition: opacity .6s ease;
+}
+#opening .dialog.on { opacity: 1; }
+#opening .dialog .who { position: absolute; top: -.8rem; left: 1rem; }
+#opening .dialog .txt { font-size: clamp(14px, 3.8vw, 17px); line-height: 1.9; min-height: 3.8em; white-space: pre-line; }
+#opening .dialog .txt::after { content: "▏"; color: #D4AF6A; animation: caret 1s steps(1) infinite; }
+#opening .dialog.end .txt::after { content: "▼"; font-size: .7em; margin-left: .3em; animation: bob 1s ease-in-out infinite; }
+@keyframes caret { 50% { opacity: 0; } }
+@keyframes bob { 50% { transform: translateY(3px); } }
+#opening-skip { position: absolute; top: 1rem; right: 1rem; z-index: 2; }
+
 /* ============ fan（扇状に並ぶ裏面） ============ */
 .fan { overflow: hidden; }
 .fan .tcard {
@@ -108,8 +164,17 @@ body { background: #060913; }
   transform: translate(var(--x), var(--y)) rotate(var(--rot));
   will-change: transform;
 }
+/* 山札（全部中央に重なる）→ シャッフル（交互に左右へ抜いて戻す）→ 扇に広がる */
+.fan.stack .tcard { transition: none; transform: translate(0, 60px) rotate(0deg); }
+.fan.shuffling .tcard { animation: shuf .5s ease-in-out var(--d, 0s) 2; }
+@keyframes shuf {
+  0%   { transform: translate(0, 60px) rotate(0deg); }
+  50%  { transform: translate(var(--sx, 60px), 48px) rotate(var(--sr, 8deg)); z-index: 20; }
+  100% { transform: translate(0, 60px) rotate(0deg); }
+}
+.fan.spread .tcard { transition: transform .7s cubic-bezier(.2,.8,.2,1) var(--d, 0s); }
 @media (hover: hover) {
-  .fan:not(.picking) .tcard:hover {
+  .fan.ready:not(.picking) .tcard:hover {
     transform: translate(var(--x), calc(var(--y) - 18px)) rotate(var(--rot));
     filter: drop-shadow(0 0 14px rgba(212,175,106,.5));
   }
@@ -123,6 +188,26 @@ body { background: #060913; }
 @media (min-width: 640px) {
   .fan .tcard.picked { transform: translate(0, 12%) scale(1.8); }
 }
+
+/* ============ 3Dチルト＋ホログラム（めくった札・結果の札） ============ */
+.tilt { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .12s ease-out; }
+.tcard.tilting .tilt { transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+.face.front .holo {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .4s ease;
+  background:
+    linear-gradient(115deg, transparent 32%, rgba(255,255,255,.22) 44%, rgba(212,175,106,.42) 50%, rgba(135,206,235,.28) 56%, transparent 68%),
+    radial-gradient(circle at var(--hx, 50%) var(--hy, 50%), rgba(255,255,255,.28), transparent 42%);
+  background-size: 220% 220%, 100% 100%;
+  background-position: var(--hp, 50%) 50%, 0 0;
+  mix-blend-mode: screen;
+}
+.tcard.tilting .face.front .holo { opacity: .75; }
+
+/* 逆位置の沈み／めくりの粒子 */
+#dim { position: fixed; inset: 0; z-index: 50; pointer-events: none; background: radial-gradient(ellipse at center, rgba(17,26,58,0), rgba(6,9,19,.9)); opacity: 0; }
+#dim.flash { animation: dimFlash 1.1s ease forwards; }
+@keyframes dimFlash { 0% { opacity: 0; } 25% { opacity: 1; background-color: rgba(10,16,48,.55); } 100% { opacity: 0; } }
+#fx { position: fixed; inset: 0; z-index: 51; pointer-events: none; }
 
 /* ============ keywords / badges ============ */
 .kw {
@@ -168,7 +253,9 @@ body { background: #060913; }
   .star { animation: none !important; }
   .screen { animation: none !important; }
   .tcard-inner { transition: none !important; }
-  .fan .tcard { transition: opacity .3s ease !important; }
+  .fan .tcard { transition: opacity .3s ease !important; animation: none !important; }
+  #opening .slide.on .art, #opening .candle, #opening .shooting { animation: none !important; }
+  .tilt { transition: none !important; }
   .tcard.flipped .tcard-inner,
   .tcard.flipped.rev .tcard-inner { transition: none !important; }
   .fade-only { transition: opacity .3s ease !important; }

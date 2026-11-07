@@ -17,8 +17,14 @@ const SITE = {
   xUrl: "https://x.com/ku_yavoice",
   youtubeUrl: "https://www.youtube.com/@VoiceConnectMemorial",
   hashtags: ["#空夜の占い", "#ボイスコネクトメモリアル"], // 仮
-  // 入口の挨拶文【ドラフト・未監修】
+  // 入口の挨拶文【ドラフト・未監修】。オープニングの台詞にも使う
   greeting: "……ようこそ。ここは学園に届いた、ちょっと変わった依頼の片隅。\n今日の一枚、引いていきませんか。",
+  // オープニング（初回訪問時に1セッション1回。?intro で強制再生）の一枚絵と字幕【ドラフト】
+  // image が無い間は仮の夜空。16:9 の WebP を置けば差し替わる。最後の一枚は KV_IMAGE＋挨拶文
+  intro: [
+    { en: "PROLOGUE",  ja: "星の降る夜、学園の片隅に。",   image: "intro_01.webp" },
+    { en: "A REQUEST", ja: "ひとつの依頼が、届いていた。", image: "intro_02.webp" },
+  ],
 };
 
 /* 抽選の設定 */

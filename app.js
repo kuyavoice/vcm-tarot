@@ -143,13 +143,13 @@
       : "";
     return `
       <div class="tcard ${faceUp ? "flipped" : ""} ${extraClass}">
-        <div class="tcard-inner">
+        <div class="tilt"><div class="tcard-inner">
           <div class="face back">
             <div class="ph"><span class="lbl">LUNA</span></div>
             <img src="${esc(CARD_BACK)}" alt="" decoding="async" onerror="this.style.opacity=0">
           </div>
-          <div class="face front">${frontPh}</div>
-        </div>
+          <div class="face front">${frontPh}${card ? '<div class="holo"></div>' : ""}</div>
+        </div></div>
       </div>`;
   }
 
@@ -201,6 +201,7 @@
     // 拡大
     const view = $(".card-view", container);
     view.addEventListener("click", () => openZoom(card, reversed));
+    if (opts.tilt) enableTilt($(".tcard", view));
     // 音声（差し込み口）
     $(".voice-play", container)?.addEventListener("click", (e) => playVoice(e.currentTarget.dataset.src, e.currentTarget.dataset.next));
   }
@@ -289,12 +290,17 @@
   }
 
   /* ---------- DRAW（扇状の裏面 → めくり） ---------- */
-  function renderFan() {
+  let fanToken = 0;
+  async function renderFan() {
     const fan = $("#fan");
-    fan.classList.remove("picking");
+    const token = ++fanToken;
+    fan.classList.remove("picking", "ready", "shuffling", "spread");
+    fan.classList.add("stack");
+    $("#draw-lead").textContent = "気になる一枚に、指を伸ばして。";
     const n = window.innerWidth < 640 ? 7 : 9;
     const spread = window.innerWidth < 640 ? 9 : 7; // 1枚あたりの角度
     const radius = window.innerWidth < 640 ? 320 : 460;
+    const sx = window.innerWidth < 640 ? 70 : 110;   // シャッフルで抜く幅
     fan.innerHTML = Array.from({ length: n }, (_, i) => cardMarkup(null)).join("");
     [...fan.children].forEach((el, i) => {
       const a = (i - (n - 1) / 2) * spread;
@@ -302,6 +308,9 @@
       el.style.setProperty("--rot", a + "deg");
       el.style.setProperty("--x", (Math.sin(rad) * radius).toFixed(1) + "px");
       el.style.setProperty("--y", ((1 - Math.cos(rad)) * radius + 20).toFixed(1) + "px");
+      el.style.setProperty("--d", (i * 0.07) + "s");
+      el.style.setProperty("--sx", (i % 2 ? 1 : -1) * sx + "px");
+      el.style.setProperty("--sr", (i % 2 ? 1 : -1) * 10 + "deg");
       el.setAttribute("role", "button");
       el.setAttribute("aria-label", `${i + 1}枚目の札を選ぶ`);
       el.tabIndex = 0;
@@ -309,10 +318,22 @@
       el.addEventListener("click", pick, { once: true });
       el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } }, { once: true });
     });
+    // 山札 → シャッフル → 扇に広がる（この間のタップは無視）
+    await wait(250);
+    if (token !== fanToken) return;
+    fan.classList.add("shuffling");
+    await wait(reduceMotion ? 100 : 1500);
+    if (token !== fanToken) return;
+    fan.classList.remove("shuffling", "stack");
+    fan.classList.add("spread");
+    await wait(900);
+    if (token !== fanToken) return;
+    fan.classList.remove("spread");
+    fan.classList.add("ready");
   }
   async function pickCard(el) {
     const fan = $("#fan");
-    if (fan.classList.contains("picking")) return;
+    if (!fan.classList.contains("ready") || fan.classList.contains("picking")) return;
     fan.classList.add("picking");
     el.classList.add("picked");
     $("#draw-lead").textContent = "……来た。";
@@ -325,16 +346,78 @@
       <div class="ph">
         <span class="num">${esc(card.numeral)}</span><span class="en">${esc(card.nameEn)}</span><span class="ja">${esc(card.nameJa)}</span>
       </div>
-      <img src="${esc(card.image)}" alt="" decoding="async" onerror="this.style.opacity=0">`;
+      <img src="${esc(card.image)}" alt="" decoding="async" onerror="this.style.opacity=0"><div class="holo"></div>`;
 
     await wait(600);            // 中央へ移動
     el.classList.add("flipped"); // 0.6s で裏返る
-    await wait(reduceMotion ? 200 : 700);
-    if (draw.reversed) { el.classList.add("rev"); await wait(reduceMotion ? 200 : 750); }
-    await wait(350);
+    await wait(reduceMotion ? 200 : 380);
+    const r = el.getBoundingClientRect();
+    burst(r.left + r.width / 2, r.top + r.height / 2);   // めくれた瞬間に粒子
+    await wait(reduceMotion ? 0 : 320);
+    if (draw.reversed) {
+      el.classList.add("rev");
+      const dim = $("#dim"); dim.classList.remove("flash"); void dim.offsetWidth; dim.classList.add("flash"); // 画面が一瞬沈む
+      await wait(reduceMotion ? 200 : 750);
+    }
+    enableTilt(el);              // 光を見せてから結果へ
+    await wait(900);
     recordDraw(key, draw);
     location.hash = "#result";
   }
+
+  /* ---------- めくりの粒子（canvas） ---------- */
+  const fx = $("#fx"), fxCtx = fx.getContext("2d");
+  let particles = [], fxRaf = 0;
+  function resizeFx() { fx.width = innerWidth * devicePixelRatio; fx.height = innerHeight * devicePixelRatio; }
+  resizeFx(); addEventListener("resize", resizeFx);
+  function burst(x, y, n = 70) {
+    if (reduceMotion) return;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, v = 1 + Math.random() * 4;
+      particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1.2, life: 1, size: 1 + Math.random() * 2.5, gold: Math.random() < .7 });
+    }
+    if (!fxRaf) fxRaf = requestAnimationFrame(tickFx);
+  }
+  function tickFx() {
+    fxCtx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    fxCtx.clearRect(0, 0, innerWidth, innerHeight);
+    particles = particles.filter((p) => p.life > 0);
+    for (const p of particles) {
+      p.x += p.vx; p.y += p.vy; p.vy += 0.03; p.vx *= .985; p.life -= 0.016;
+      fxCtx.globalAlpha = Math.max(0, p.life);
+      fxCtx.fillStyle = p.gold ? "#D4AF6A" : "#87CEEB";
+      fxCtx.beginPath(); fxCtx.arc(p.x, p.y, Math.max(0, p.size * p.life), 0, Math.PI * 2); fxCtx.fill();
+    }
+    fxCtx.globalAlpha = 1;
+    fxRaf = particles.length ? requestAnimationFrame(tickFx) : 0;
+  }
+
+  /* ---------- 3Dチルト＋ホログラム（マウス位置／端末の傾き） ---------- */
+  let tiltTarget = null;
+  function enableTilt(el) {
+    document.querySelectorAll(".tcard.tilting").forEach((t) => t.classList.remove("tilting"));
+    tiltTarget = el;
+    if (el) el.classList.add("tilting");
+  }
+  function setTilt(nx, ny) { // -1〜1
+    if (!tiltTarget || !tiltTarget.isConnected) return;
+    tiltTarget.style.setProperty("--ry", (nx * 14).toFixed(2) + "deg");
+    tiltTarget.style.setProperty("--rx", (-ny * 14).toFixed(2) + "deg");
+    tiltTarget.style.setProperty("--hp", (50 + nx * 50).toFixed(1) + "%");
+    tiltTarget.style.setProperty("--hx", (50 + nx * 40).toFixed(1) + "%");
+    tiltTarget.style.setProperty("--hy", (50 + ny * 40).toFixed(1) + "%");
+  }
+  addEventListener("pointermove", (e) => setTilt(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1), { passive: true });
+  addEventListener("deviceorientation", (e) => {
+    if (e.gamma == null) return;
+    setTilt(Math.max(-1, Math.min(1, e.gamma / 30)), Math.max(-1, Math.min(1, (e.beta - 45) / 30)));
+  });
+  // iOS は傾きセンサーに許可が要る（ユーザー操作の中でしか要求できない）
+  const needsTiltPermission = typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function";
+  $("#tilt-btn").addEventListener("click", async () => {
+    try { await DeviceOrientationEvent.requestPermission(); } catch { /* 拒否 */ }
+    $("#tilt-btn").classList.add("hidden");
+  });
 
   /* ---------- RESULT ---------- */
   function renderResult() {
@@ -343,7 +426,9 @@
     const card = tarotData[draw.card];
     const nav = draw.navigator ? navigators.find((n) => n.name === draw.navigator) || { name: draw.navigator } : null;
     $("#result-date").textContent = key.replace(/-/g, ".") + (DEBUG && debugDate ? " (DEBUG)" : "");
-    renderCardDetail($("#result-body"), draw.card, draw.reversed, { navigatorName: nav?.name, special: draw.special });
+    renderCardDetail($("#result-body"), draw.card, draw.reversed, { navigatorName: nav?.name, special: draw.special, tilt: !reduceMotion });
+    $("#tilt-hint").classList.toggle("hidden", reduceMotion);
+    $("#tilt-btn").classList.toggle("hidden", !needsTiltPermission || reduceMotion);
 
     // Xシェア（§6）
     const shareUrl = `${SITE.url}share/${card.id}.html`;
@@ -462,7 +547,7 @@
   });
 
   /* ---------- 星空（ポータルと同じ生成） ---------- */
-  document.querySelectorAll(".starfield").forEach((field) => {
+  function makeStars(field) {
     for (let i = 0; i < 90; i++) {
       const s = document.createElement("span");
       s.className = "star";
@@ -474,7 +559,8 @@
       s.style.setProperty("--tw-delay", (Math.random() * 4) + "s");
       field.appendChild(s);
     }
-  });
+  }
+  document.querySelectorAll(".starfield").forEach(makeStars);
 
   /* ---------- デバッグ（?debug=1） ---------- */
   if (DEBUG) {
@@ -512,7 +598,76 @@
     info();
   }
 
+  /* ---------- オープニング（初回訪問時に1セッション1回。?intro で強制再生） ---------- */
+  const opening = $("#opening");
+  let opToken = 0, opDone = true;
+  async function typewriter(el, text, token) {
+    el.textContent = "";
+    for (const ch of text) {
+      if (token !== opToken) return;
+      el.textContent += ch;
+      await wait(ch === "\n" ? 320 : (/[、。…]/.test(ch) ? 180 : 45));
+    }
+  }
+  function buildOpening() {
+    const kbs = [
+      "--kb-from: 0, 2%; --kb-to: 0, -2%;",
+      "--kb-from: 2%, 0; --kb-to: -2%, -1%;",
+    ];
+    const slides = (SITE.intro || []).map((s, i) => `
+      <div class="slide" data-dur="5200" style="${kbs[i % kbs.length]}">
+        <div class="art ph-${(i % 2) + 1}"><div class="starfield absolute inset-0"></div>${i === 0 ? '<span class="shooting"></span>' : ""}<img src="${esc(s.image || "")}" alt="" onerror="this.remove()"></div>
+        <div class="vignette"></div>
+        <div class="cap"><p class="en">${esc(s.en)}</p><p class="ja">${esc(s.ja)}</p></div>
+      </div>`);
+    slides.push(`
+      <div class="slide" data-dur="99999" style="--kb-dur: 9s; --kb-from: 0, 0; --kb-to: 0, -3%;">
+        <div class="art ph-3"><div class="starfield absolute inset-0"></div><div class="candle"></div><img src="${esc(KV_IMAGE)}" alt="" onerror="this.remove()"></div>
+        <div class="vignette"></div>
+      </div>`);
+    $("#opening-slides").innerHTML = slides.join("");
+    $("#opening-slides").querySelectorAll(".starfield").forEach(makeStars);
+  }
+  async function playOpening() {
+    const token = ++opToken; opDone = false;
+    buildOpening();
+    opening.classList.remove("hidden", "done");
+    document.body.style.overflow = "hidden";
+    const slides = [...opening.querySelectorAll(".slide")];
+    const dialog = $(".dialog", opening);
+    for (let i = 0; i < slides.length; i++) {
+      if (token !== opToken) return;
+      slides.forEach((s, j) => s.classList.toggle("on", j === i));
+      if (i < slides.length - 1) { await wait(+slides[i].dataset.dur); continue; }
+      await wait(1400);
+      dialog.classList.add("on");
+      await wait(500);
+      await typewriter($(".txt", dialog), SITE.greeting, token);
+      if (token !== opToken) return;
+      dialog.classList.add("end");
+      await wait(1600);
+      if (token === opToken) endOpening();
+    }
+  }
+  function endOpening() {
+    if (opDone) return;
+    opDone = true; opToken++;
+    try { sessionStorage.setItem("vcm-tarot:intro", "1"); } catch {}
+    document.body.style.overflow = "";
+    opening.classList.add("done");
+    setTimeout(() => { opening.classList.add("hidden"); $("#opening-slides").innerHTML = ""; }, 1100);
+    // そのまま札を引く画面へ（当日引いた済みなら入口に戻る）
+    const next = hasDrawnToday() ? "#entry" : "#draw";
+    if (location.hash === next) route(); else location.hash = next;
+  }
+  opening.addEventListener("click", endOpening);
+  document.addEventListener("keydown", (e) => { if (!opDone && (e.key === " " || e.key === "Enter" || e.key === "Escape")) endOpening(); });
+
   /* ---------- 起動 ---------- */
   route();
+  const params = new URLSearchParams(location.search);
+  const introSeen = (() => { try { return sessionStorage.getItem("vcm-tarot:intro"); } catch { return "1"; } })();
+  const wantsIntro = params.has("intro") || (!introSeen && (location.hash === "" || location.hash === "#entry"));
+  if (wantsIntro && !reduceMotion) playOpening();
   console.log("%c KUYA'S TAROT %c 今日の一枚は、あなたのためだけに。", "background:#D4AF6A;color:#060913;font-weight:bold;padding:2px 6px", "color:#87CEEB");
 })();

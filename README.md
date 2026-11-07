@@ -20,7 +20,7 @@ node scripts/build-share.mjs
 python scripts/build_ogp.py
 ```
 
-`?debug=1` を付けると、日付の手動指定と図鑑の全開放・初期化ができる。
+`?debug=1` を付けると、日付の手動指定と図鑑の全開放・初期化ができる。`?intro` でオープニングを強制再生する。
 
 ## 表記
 

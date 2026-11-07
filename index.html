@@ -49,6 +49,18 @@
 <body class="font-jp text-white antialiased overflow-x-hidden bg-night min-h-[100svh] flex flex-col">
 
   <!-- ================================================================
+       OPENING（初回訪問時のスライドショー。JSが SITE.intro から生成）
+  ================================================================= -->
+  <div id="opening" class="hidden">
+    <div id="opening-slides"></div>
+    <div class="dialog">
+      <span class="who clip-tag bg-gold text-night font-jp font-bold text-[11px] px-2.5 py-0.5 tracking-wider">宵月 空夜</span>
+      <p class="txt"></p>
+    </div>
+    <button id="opening-skip" class="font-en text-[11px] tracking-[.3em] text-white/50 hover:text-gold transition-colors px-3 py-2">SKIP ▸</button>
+  </div>
+
+  <!-- ================================================================
        HEADER
   ================================================================= -->
   <header class="fixed top-0 inset-x-0 z-50 bg-night/80 backdrop-blur-md border-b border-white/10">
@@ -131,6 +143,10 @@
         <p class="font-tarot text-[11px] tracking-[.45em] text-gold -mr-[.45em] text-center">TODAY'S CARD</p>
         <p id="result-date" class="font-en text-xs tracking-[.3em] text-white/40 text-center mt-1"></p>
         <div id="result-body" class="mt-6"></div>
+        <p id="tilt-hint" class="mt-4 text-center font-en text-[10px] tracking-[.3em] text-white/35">MOVE / TILT TO SEE THE LIGHT</p>
+        <div class="mt-2 text-center">
+          <button id="tilt-btn" class="hidden font-jp text-[11px] tracking-wider text-accent/80 border border-accent/40 px-3 py-1 hover:bg-accent hover:text-night transition-colors">傾きで光を見る（許可）</button>
+        </div>
 
         <div class="mt-10 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3">
           <a id="btn-share" href="#" target="_blank" rel="noopener"
@@ -205,6 +221,10 @@
   <!-- ================================================================
        OVERLAYS
   ================================================================= -->
+  <!-- 逆位置の沈み／めくりの粒子 -->
+  <div id="dim"></div>
+  <canvas id="fx"></canvas>
+
   <!-- 札の全画面拡大 -->
   <div id="zoom" class="hidden fixed inset-0 z-[95] bg-night/95 flex items-center justify-center p-4">
     <div id="zoom-body"></div>
