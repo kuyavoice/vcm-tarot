@@ -1053,7 +1053,7 @@
       </div>`);
     slides.push(`
       <div class="slide" data-dur="99999" style="--kb-dur: 9s; --kb-from: 0, 0; --kb-to: 0, -3%;">
-        <div class="art ph-3"><div class="starfield absolute inset-0"></div><div class="candle"></div><img src="${esc(KV_IMAGE)}" alt="" onerror="this.remove()"></div>
+        <div class="art ph-3"><div class="starfield absolute inset-0"></div><div class="candle"></div><img src="${esc(KV_IMAGE)}" alt="" style="object-position: 66% 32%" onerror="this.remove()"></div>
         <div class="vignette"></div>
       </div>`);
     $("#opening-slides").innerHTML = slides.join("");
