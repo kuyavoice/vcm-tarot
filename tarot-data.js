@@ -123,8 +123,8 @@ const tarotData = [
   {
     id: "05", numeral: "V", nameEn: "THE HIEROPHANT", nameJa: "教皇",
     characters: [{ name: "鈴鳴 拳士郎", cv: "ベルナックル" }],
-    gem: "カーネリアン",
-    gemColors: ["#C8472E"],
+    gem: "ペリドット",            // 【仮】札の差し替え（2026-11-08）で宝石が赤→緑に。正式名は要確認
+    gemColors: ["#A6D64B"],
     image: "cards/05_hierophant.webp", ogImage: "ogp/05.jpg",
     upright:  { keywords: ["信頼", "導き", "伝統"], text: "", kuyaLine: "", voice: null },
     reversed: { keywords: ["形式主義", "反発", "独りよがり"], text: "", kuyaLine: "", voice: null },
