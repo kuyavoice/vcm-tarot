@@ -274,6 +274,15 @@ const tarotData = [
   },
 ];
 
+/* 称号（図鑑の登録数で決まる）【ドラフト】。min 以上で到達 */
+const ranks = [
+  { min: 0,  ja: "星見習い", en: "APPRENTICE" },
+  { min: 11, ja: "星読み",   en: "STAR READER" },
+  { min: 22, ja: "星詠み",   en: "STAR SINGER" },
+  { min: 33, ja: "星導き",   en: "STAR GUIDE" },
+  { min: 44, ja: "星繋ぎ",   en: "STAR CONNECTOR" },
+];
+
 /* 公式ポータルのキャラ番号と立ち絵（「今日の相棒」の導線。characterData の並びと同じ） */
 const portalCharacters = {
   "宵月 空夜": { id: "01", img: "kuya_normal.webp" },     "狐森 雪人": { id: "02", img: "yukihito_normal.webp" },

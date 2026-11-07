@@ -595,7 +595,87 @@
     grid.querySelectorAll(".dex-cell:not(.locked)").forEach((btn) => btn.addEventListener("click", () => openDexModal(btn.dataset.id)));
 
     renderExtra(count >= DEX_TOTAL);
+    renderStats(count);
+    calMonth = todayKey().slice(0, 7); calSel = null;
+    renderCal();
   }
+
+  /* ---------- 連続日数・称号 ---------- */
+  function streakOf(draws) {
+    const t = todayKey();
+    let k = draws[t] ? t : shiftKey(t, -1);
+    if (!draws[k]) return 0;
+    let n = 0; while (draws[k] && n < 10000) { n++; k = shiftKey(k, -1); }
+    return n;
+  }
+  function renderStats(dexCount) {
+    const draws = load(LS.draws, {}), t = todayKey();
+    const n = streakOf(draws), total = Object.keys(draws).length;
+    $("#streak").textContent = n; $("#total").textContent = total;
+    $("#streak-star").classList.toggle("off", n === 0);
+    $("#streak-sub").textContent = n === 0 ? "今日の一枚から、また始めよう。" : draws[t] ? "今日も引きました" : "今日の一枚を引くと続きます";
+    let ri = 0; ranks.forEach((r, i) => { if (dexCount >= r.min) ri = i; });
+    const r = ranks[ri], next = ranks[ri + 1];
+    $("#rank-name").textContent = r.ja; $("#rank-en").textContent = r.en;
+    $("#rank-next").textContent = next ? `次の称号「${next.ja}」まで あと ${next.min - dexCount} 枠` : "すべての星を繋いだ人";
+    $("#rank-bar").style.width = (next ? ((dexCount - r.min) / (next.min - r.min)) * 100 : 100) + "%";
+  }
+
+  /* ---------- 今月の星図（引いた札が並ぶカレンダー） ---------- */
+  let calMonth = todayKey().slice(0, 7), calSel = null;
+  function renderCal() {
+    const draws = load(LS.draws, {});
+    const [Y, M] = calMonth.split("-").map(Number);
+    const t = todayKey();
+    const dow = new Date(Date.UTC(Y, M - 1, 1)).getUTCDay(), days = new Date(Date.UTC(Y, M, 0)).getUTCDate();
+    $("#cal-title").textContent = `${Y}年${M}月`;
+    let html = ["S", "M", "T", "W", "T", "F", "S"].map((w) => `<div class="wd">${w}</div>`).join("");
+    for (let i = 0; i < dow; i++) html += `<div class="day empty"></div>`;
+    let count = 0;
+    for (let d = 1; d <= days; d++) {
+      const key = `${Y}-${String(M).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      const dr = draws[key], future = key > t, card = dr ? tarotData[dr.card] : null;
+      if (card) count++;
+      html += `<div class="day ${card ? "drawn" : future ? "future" : ""} ${key === t ? "today" : ""} ${calSel === key ? "sel" : ""}" data-key="${key}" style="--c:${card ? (card.gemColors || ["#D4AF6A"])[0] : "#D4AF6A"}">
+        <span class="n">${d}</span>
+        ${card ? `<span class="num ${dr.reversed ? "rev" : ""}">${esc(card.numeral)}</span><span class="dot"></span>` : `<span class="star">·</span>`}
+      </div>`;
+    }
+    $("#cal").innerHTML = html;
+    $("#month-count").textContent = count;
+    const atLatest = calMonth >= t.slice(0, 7);
+    $("#cal-next").disabled = atLatest; $("#cal-next").classList.toggle("opacity-30", atLatest);
+    $("#cal").querySelectorAll(".day.drawn").forEach((el) => el.addEventListener("click", () => { calSel = el.dataset.key; renderCal(); showCalDetail(calSel); }));
+    requestAnimationFrame(drawCalLines);
+  }
+  // 連続して引いた日同士を線で繋ぐ（星座風）
+  function drawCalLines() {
+    const svg = $("#cal-lines"), chart = $(".chart");
+    if (!svg || !chart || chart.offsetParent === null) return;
+    const box = chart.getBoundingClientRect();
+    const cells = [...$("#cal").querySelectorAll(".day.drawn")];
+    svg.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
+    let d = "";
+    for (let i = 1; i < cells.length; i++) {
+      if (cells[i].dataset.key !== shiftKey(cells[i - 1].dataset.key, 1)) continue;
+      const a = cells[i - 1].getBoundingClientRect(), b = cells[i].getBoundingClientRect();
+      d += `<line x1="${a.left - box.left + a.width / 2}" y1="${a.top - box.top + a.height / 2}" x2="${b.left - box.left + b.width / 2}" y2="${b.top - box.top + b.height / 2}"/>`;
+    }
+    svg.innerHTML = d;
+  }
+  function showCalDetail(key) {
+    const dr = load(LS.draws, {})[key]; if (!dr) return;
+    const card = tarotData[dr.card];
+    $("#cal-detail").innerHTML = `
+      <span class="font-en text-xs text-white/40 tracking-widest">${key.replace(/-/g, ".")}</span>
+      <span class="font-tarot text-gold">${esc(card.numeral)}</span>
+      <span class="font-bold">${esc(card.nameEn)}<span class="text-white/60 font-normal ml-1">${esc(card.nameJa)}</span></span>
+      <span class="pos-badge ${dr.reversed ? "bg-deepblue text-accent border border-accent/50" : "bg-gold text-night"} font-bold text-[10px] px-2 py-0.5">${dr.reversed ? "逆位置" : "正位置"}</span>
+      <span class="text-white/50 text-xs">${esc(card.characters.map((c) => c.name).join("・"))}</span>`;
+  }
+  $("#cal-prev").addEventListener("click", () => { const [Y, M] = calMonth.split("-").map(Number); calMonth = M === 1 ? `${Y - 1}-12` : `${Y}-${String(M - 1).padStart(2, "0")}`; renderCal(); });
+  $("#cal-next").addEventListener("click", () => { if ($("#cal-next").disabled) return; const [Y, M] = calMonth.split("-").map(Number); calMonth = M === 12 ? `${Y + 1}-01` : `${Y}-${String(M + 1).padStart(2, "0")}`; renderCal(); });
+  addEventListener("resize", drawCalLines);
   function renderExtra(complete) {
     const box = $("#dex-extra");
     if (!complete) { box.classList.add("hidden"); box.innerHTML = ""; return; }
