@@ -82,6 +82,8 @@
 
     <!-- 共通の星空（全画面の背景） -->
     <div class="starfield fixed inset-0 -z-10 pointer-events-none"></div>
+    <!-- 結果画面だけ: 札の絵をぼかして敷く＋要石の色の光 -->
+    <div id="bg-art" class="hidden"><img id="bg-img" src="" alt="" decoding="async"><div class="glow"></div><div class="shade"></div></div>
     <div class="fixed inset-0 -z-10 pointer-events-none bg-[radial-gradient(ellipse_at_top,rgba(17,26,58,.9),rgba(6,9,19,0)_60%)]"></div>
 
     <!-- ================================================================
@@ -148,7 +150,31 @@
           <button id="tilt-btn" class="hidden font-jp text-[11px] tracking-wider text-accent/80 border border-accent/40 px-3 py-1 hover:bg-accent hover:text-night transition-colors">傾きで光を見る（許可）</button>
         </div>
 
+        <!-- 今日のラッキー（要石の色＝ラッキーカラー／配役キャラ＝今日の相棒） -->
+        <section class="mt-10">
+          <p class="font-tarot text-[11px] tracking-[.45em] text-gold text-center">TODAY'S LUCK</p>
+          <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="lucky-tile p-4 flex items-center gap-4">
+              <div class="swatch shrink-0"></div>
+              <div class="min-w-0">
+                <p class="font-en text-[10px] tracking-[.3em] text-white/45">LUCKY COLOR</p>
+                <p id="lucky-name" class="font-jp font-bold text-base leading-snug"></p>
+                <p class="font-jp text-[11px] text-white/45 mt-0.5">美麗の鑑定 ── 今日の要石</p>
+              </div>
+            </div>
+            <div class="lucky-tile p-4 flex items-center gap-4">
+              <div id="buddy-imgs" class="flex -space-x-5 shrink-0"></div>
+              <div class="min-w-0 flex-1">
+                <p class="font-en text-[10px] tracking-[.3em] text-white/45">TODAY'S PARTNER</p>
+                <p id="buddy-name" class="font-jp font-bold text-base leading-snug"></p>
+                <a id="buddy-link" href="#" target="_blank" rel="noopener" class="inline-block mt-1 font-en text-[11px] tracking-widest text-accent hover:text-white transition-colors">CHARACTER PAGE ↗</a>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <div class="mt-10 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3">
+          <button id="btn-image" class="clip-tag w-full sm:w-auto text-center bg-gold text-night font-jp font-bold tracking-widest px-8 py-3.5 hover:bg-white transition-colors">結果カードを保存</button>
           <a id="btn-share" href="#" target="_blank" rel="noopener"
              class="clip-tag w-full sm:w-auto text-center bg-white text-night font-jp font-bold tracking-widest px-8 py-3.5 hover:bg-gold transition-colors">
             Xでシェア
@@ -229,6 +255,20 @@
   <div id="zoom" class="hidden fixed inset-0 z-[95] bg-night/95 flex items-center justify-center p-4">
     <div id="zoom-body"></div>
     <button id="zoom-close" aria-label="閉じる" class="absolute top-4 right-4 w-11 h-11 border border-white/30 font-en text-xl hover:bg-gold hover:text-night hover:border-gold transition-colors">✕</button>
+  </div>
+
+  <!-- 結果カード画像（1080×1920）の保存・共有 -->
+  <div id="share-modal" class="hidden fixed inset-0 z-[95] bg-night/95 overflow-y-auto">
+    <div class="min-h-full flex flex-col items-center justify-center gap-4 p-4 py-12">
+      <p class="font-tarot text-[11px] tracking-[.45em] text-gold">RESULT CARD</p>
+      <img id="share-img" src="" alt="結果カード">
+      <p class="font-jp text-[11px] text-white/45 text-center">長押しでも保存できます。Xには保存した画像を添付して投稿してください。</p>
+      <div class="flex flex-wrap justify-center gap-3">
+        <a id="share-dl" href="#" download="kuya-tarot.png" class="clip-tag bg-gold text-night font-jp font-bold tracking-widest px-6 py-3 hover:bg-white transition-colors">画像を保存</a>
+        <button id="share-native" class="hidden clip-tag bg-white text-night font-jp font-bold tracking-widest px-6 py-3 hover:bg-gold transition-colors">共有…</button>
+        <button id="share-close" class="clip-tag border border-white/30 text-white/80 font-jp tracking-widest px-6 py-3 hover:bg-white hover:text-night transition-colors">閉じる</button>
+      </div>
+    </div>
   </div>
 
   <!-- 図鑑の詳細モーダル -->

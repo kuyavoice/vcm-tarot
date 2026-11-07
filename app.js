@@ -260,6 +260,7 @@
   let countdownTimer = null;
   function show(name) {
     screens.forEach((s) => $(`#screen-${s}`).classList.toggle("hidden", s !== name));
+    $("#bg-art").classList.toggle("hidden", name !== "result");
     $('[data-nav="dex"]').classList.toggle("text-gold", name === "dex");
     window.scrollTo({ top: 0, behavior: "instant" });
     clearInterval(countdownTimer);
@@ -429,6 +430,7 @@
     renderCardDetail($("#result-body"), draw.card, draw.reversed, { navigatorName: nav?.name, special: draw.special, tilt: !reduceMotion });
     $("#tilt-hint").classList.toggle("hidden", reduceMotion);
     $("#tilt-btn").classList.toggle("hidden", !needsTiltPermission || reduceMotion);
+    renderLuck(card, key);
 
     // Xシェア（§6）
     const shareUrl = `${SITE.url}share/${card.id}.html`;
@@ -451,6 +453,118 @@
     tick();
     countdownTimer = setInterval(tick, 15000);
   }
+
+  /* ---------- 今日のラッキー（要石の色／今日の相棒）＋ 背景 ---------- */
+  const portraitUrl = (name) => portalCharacters[name] ? SITE.portalUrl + portalCharacters[name].img : "";
+  const charUrl = (name) => portalCharacters[name] ? `${SITE.portalUrl}#character-${portalCharacters[name].id}` : SITE.portalUrl;
+  const partnerLabel = (card) => card.group ? `${card.group}（${card.characters.map((c) => c.name).join("・")}）` : card.characters.map((c) => c.name).join("・");
+  function renderLuck(card) {
+    const colors = card.gemColors || ["#D4AF6A"];
+    const luckyBg = colors.length === 1 ? colors[0]
+      : `conic-gradient(${colors.map((c, i) => `${c} ${i / colors.length * 100}% ${(i + 1) / colors.length * 100}%`).join(", ")})`;
+    document.documentElement.style.setProperty("--lucky", colors[0]);
+    document.documentElement.style.setProperty("--lucky-bg", luckyBg);
+    const bg = $("#bg-img");
+    bg.style.opacity = 0;
+    bg.onload = () => { bg.style.opacity = .5; };
+    bg.onerror = () => { bg.style.opacity = 0; };
+    bg.src = card.image;
+    $("#lucky-name").textContent = card.gem;
+    $("#buddy-name").textContent = partnerLabel(card);
+    $("#buddy-link").href = charUrl(card.characters[0].name);
+    $("#buddy-imgs").innerHTML = card.characters.map((c) => portraitUrl(c.name)
+      ? `<img class="buddy-img" src="${esc(portraitUrl(c.name))}" alt="${esc(c.name)}" loading="lazy" decoding="async" onerror="this.classList.add('ph');this.removeAttribute('src');this.textContent='?'">`
+      : `<div class="buddy-img ph">?</div>`).join("");
+  }
+
+  /* ---------- 結果カード画像（1080×1920・保存／共有用） ---------- */
+  const loadImg = (src, cors) => new Promise((res) => {
+    if (!src) return res(null);
+    const im = new Image(); if (cors) im.crossOrigin = "anonymous";
+    im.onload = () => res(im); im.onerror = () => res(null); im.src = src;
+  });
+  function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+  async function buildResultImage(card, reversed, dateKey) {
+    const side = reversed ? card.reversed : card.upright, colors = card.gemColors || ["#D4AF6A"];
+    try { await Promise.all([document.fonts.load("700 60px Cinzel"), document.fonts.load("900 40px 'Noto Sans JP'"), document.fonts.load("600 30px Oswald")]); } catch {}
+    const W = 1080, H = 1920, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
+    const bgGrad = g.createLinearGradient(0, 0, 0, H); bgGrad.addColorStop(0, "#111A3A"); bgGrad.addColorStop(.55, "#0B1026"); bgGrad.addColorStop(1, "#060913");
+    g.fillStyle = bgGrad; g.fillRect(0, 0, W, H);
+    const art = await loadImg(card.image);
+    if (art) { g.save(); g.globalAlpha = .35; g.filter = "blur(40px)"; g.drawImage(art, -100, -100, W + 200, H + 200); g.restore(); g.fillStyle = "rgba(6,9,19,.55)"; g.fillRect(0, 0, W, H); }
+    const rg = g.createRadialGradient(W / 2, 700, 0, W / 2, 700, 700); rg.addColorStop(0, colors[0] + "55"); rg.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = rg; g.fillRect(0, 0, W, H);
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 220; i++) { g.globalAlpha = .25 + rnd() * .7; g.fillStyle = "#fff"; g.beginPath(); g.arc(rnd() * W, rnd() * H, .6 + rnd() * 1.8, 0, 7); g.fill(); }
+    g.globalAlpha = 1; g.strokeStyle = "#D4AF6A"; g.lineWidth = 2; g.strokeRect(36, 36, W - 72, H - 72);
+    g.textAlign = "center"; g.fillStyle = "#D4AF6A"; g.font = "500 26px Cinzel"; g.fillText(SITE.titleEn.split("").join(" "), W / 2, 120);
+    g.fillStyle = "#fff"; g.font = "900 54px 'Noto Sans JP'"; g.fillText(SITE.title, W / 2, 190);
+    g.fillStyle = "#87CEEB"; g.font = "500 24px Oswald"; g.fillText(`TODAY'S CARD  ·  ${dateKey.replace(/-/g, ".")}`, W / 2, 236);
+    const cw = 500, ch = cw * 16 / 9, cx = (W - cw) / 2, cy = 270;
+    g.save(); g.shadowColor = colors[0]; g.shadowBlur = 90; g.fillStyle = "rgba(212,175,106,.35)"; roundRect(g, cx, cy, cw, ch, 20); g.fill(); g.restore();
+    g.save(); roundRect(g, cx, cy, cw, ch, 18); g.clip();
+    if (reversed) { g.translate(cx + cw / 2, cy + ch / 2); g.rotate(Math.PI); g.translate(-(cx + cw / 2), -(cy + ch / 2)); }
+    if (art) g.drawImage(art, cx, cy, cw, ch);
+    else {
+      const pg = g.createLinearGradient(0, cy, 0, cy + ch); pg.addColorStop(0, "#111A3A"); pg.addColorStop(1, "#060913"); g.fillStyle = pg; g.fillRect(cx, cy, cw, ch);
+      g.fillStyle = "#D4AF6A"; g.font = "700 120px Cinzel"; g.fillText(card.numeral, W / 2, cy + ch * .42);
+      g.font = "500 34px Cinzel"; g.fillText(card.nameEn, W / 2, cy + ch * .42 + 70);
+      g.fillStyle = "#fff"; g.font = "700 40px 'Noto Sans JP'"; g.fillText(card.nameJa, W / 2, cy + ch * .42 + 130);
+    }
+    g.restore(); g.strokeStyle = "rgba(212,175,106,.8)"; g.lineWidth = 3; roundRect(g, cx, cy, cw, ch, 18); g.stroke();
+    const y = cy + ch + 80;
+    g.fillStyle = "#D4AF6A"; g.font = "700 34px Cinzel"; g.fillText(card.numeral, W / 2, y);
+    g.fillStyle = "#fff"; for (let sz = 64; sz >= 36; sz -= 4) { g.font = `700 ${sz}px Cinzel`; if (g.measureText(card.nameEn).width <= W - 200) break; } g.fillText(card.nameEn, W / 2, y + 72);
+    g.font = "700 40px 'Noto Sans JP'"; g.fillText(card.nameJa, W / 2, y + 128);
+    const bl = reversed ? "逆位置  REVERSED" : "正位置  UPRIGHT"; g.font = "700 26px 'Noto Sans JP'"; const bw = g.measureText(bl).width + 60;
+    g.fillStyle = reversed ? "#111A3A" : "#D4AF6A"; g.beginPath(); g.moveTo(W / 2 - bw / 2, y + 160); g.lineTo(W / 2 + bw / 2, y + 160); g.lineTo(W / 2 + bw / 2 - 16, y + 206); g.lineTo(W / 2 - bw / 2, y + 206); g.closePath(); g.fill();
+    if (reversed) { g.strokeStyle = "#87CEEB"; g.lineWidth = 1.5; g.stroke(); }
+    g.fillStyle = reversed ? "#87CEEB" : "#060913"; g.fillText(bl, W / 2 - 6, y + 193);
+    g.fillStyle = "#D4AF6A"; g.font = "500 30px 'Noto Sans JP'"; g.fillText((side.keywords || []).map((k) => `「${k}」`).join("  "), W / 2, y + 270);
+    const ly = y + 330, sx = W / 2 - 300, px = W / 2 + 230, pr = 90;
+    colors.forEach((col, i) => { g.fillStyle = col; g.beginPath(); g.arc(sx + i * 46, ly, 26, 0, 7); g.fill(); g.strokeStyle = "#060913"; g.lineWidth = 3; g.stroke(); });
+    const fit = (text, x, yy, maxW, size) => { for (let sz = size; sz >= 18; sz -= 2) { g.font = `700 ${sz}px 'Noto Sans JP'`; if (g.measureText(text).width <= maxW) break; } g.fillText(text, x, yy); };
+    const tx = sx + 50 + (colors.length - 1) * 46;
+    g.textAlign = "left"; g.fillStyle = "rgba(255,255,255,.55)"; g.font = "500 20px Oswald"; g.fillText("LUCKY COLOR", tx, ly - 14);
+    g.fillStyle = "#fff"; fit(card.gem, tx, ly + 22, (px - pr) - 24 - tx, 30);
+    g.fillStyle = "rgba(255,255,255,.55)"; g.font = "500 20px Oswald"; g.fillText("TODAY'S PARTNER", sx, ly + 90);
+    g.fillStyle = "#fff"; fit(partnerLabel(card), sx, ly + 126, (px - pr) - 24 - sx, 30);
+    const por = await loadImg(portraitUrl(card.characters[0].name), true);
+    if (por) {
+      try {
+        g.save(); g.beginPath(); g.arc(px, ly + 60, pr, 0, 7); g.clip();
+        const s = Math.max(pr * 2 / por.width, pr * 2 / por.height) * 1.6;
+        g.drawImage(por, px - por.width * s / 2, ly - 40, por.width * s, por.height * s); g.restore();
+        g.strokeStyle = "#D4AF6A"; g.lineWidth = 3; g.beginPath(); g.arc(px, ly + 60, pr, 0, 7); g.stroke();
+      } catch { /* CORS で描けないときは立ち絵なし */ }
+    }
+    g.textAlign = "center"; g.fillStyle = "#87CEEB"; g.font = "600 26px Oswald"; g.fillText("VOICE CONNECT MEMORIAL", W / 2, H - 120);
+    g.fillStyle = "rgba(255,255,255,.5)"; g.font = "400 22px 'Noto Sans JP'"; g.fillText(`${SITE.hashtags.join("  ")}   ${SITE.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}`, W / 2, H - 80);
+    return new Promise((res) => c.toBlob(res, "image/png"));
+  }
+  let shareBlob = null, shareBlobUrl = null;
+  $("#btn-image").addEventListener("click", async () => {
+    const btn = $("#btn-image");
+    if (btn.disabled) return;
+    btn.disabled = true; btn.textContent = "生成中…";
+    try {
+      const key = todayKey(), draw = drawFor(key);
+      shareBlob = await buildResultImage(tarotData[draw.card], draw.reversed, key);
+      if (shareBlobUrl) URL.revokeObjectURL(shareBlobUrl);
+      shareBlobUrl = URL.createObjectURL(shareBlob);
+      $("#share-img").src = shareBlobUrl; $("#share-dl").href = shareBlobUrl;
+      $("#share-dl").download = `kuya-tarot_${key}.png`;
+      const file = new File([shareBlob], "kuya-tarot.png", { type: "image/png" });
+      $("#share-native").classList.toggle("hidden", !(navigator.canShare && navigator.canShare({ files: [file] })));
+      $("#share-modal").classList.remove("hidden");
+    } finally { btn.disabled = false; btn.textContent = "結果カードを保存"; }
+  });
+  $("#share-native").addEventListener("click", () => {
+    if (!shareBlob) return;
+    navigator.share({ files: [new File([shareBlob], "kuya-tarot.png", { type: "image/png" })], text: `${SITE.title}で引いた、今日の私の一枚 ${SITE.hashtags.join(" ")}` }).catch(() => {});
+  });
+  const closeShare = () => $("#share-modal").classList.add("hidden");
+  $("#share-close").addEventListener("click", closeShare);
+  $("#share-modal").addEventListener("click", (e) => { if (e.target === $("#share-modal") || e.target === $("#share-modal").firstElementChild) closeShare(); });
 
   /* ---------- DEX（図鑑・§5） ---------- */
   function renderDex() {
@@ -543,6 +657,7 @@
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     if (!zoom.classList.contains("hidden")) closeZoom();
+    else if (!$("#share-modal").classList.contains("hidden")) closeShare();
     else if (!dexModal.classList.contains("hidden")) closeDexModal();
   });
 
