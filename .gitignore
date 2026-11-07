@@ -5,6 +5,7 @@ CLAUDE.md
 # 元画像（配信はWebP。PNGはローカル保管）
 *.png
 !ogp/*.png
+!icons/*.png
 _src/
 
 # OGP生成用フォント（スクリプトが自動取得）
