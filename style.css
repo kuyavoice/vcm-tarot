@@ -220,7 +220,9 @@ body { background: #060913; }
 .swatch { width: 3.2rem; height: 3.2rem; border-radius: 9999px; box-shadow: 0 0 0 2px #060913, 0 0 0 3px rgba(212,175,106,.6), 0 0 24px -4px var(--lucky, #D4AF6A); background: var(--lucky-bg, #D4AF6A); }
 .buddy-img { width: 4.5rem; height: 4.5rem; border-radius: 9999px; object-fit: cover; object-position: top; background: #111A3A; border: 2px solid rgba(212,175,106,.6); }
 .buddy-img.ph { display: flex; align-items: center; justify-content: center; color: rgba(212,175,106,.6); font-family: Cinzel, serif; }
-#share-modal img { max-height: 70svh; max-width: 92vw; box-shadow: 0 20px 60px -20px rgba(0,0,0,.9); }
+#share-modal img { max-height: 62svh; max-width: 92vw; box-shadow: 0 20px 60px -20px rgba(0,0,0,.9); }
+#toast { transition: opacity .3s ease; }
+#toast.hidden { display: none; }
 
 /* 正逆のヘルプ（?ボタン） */
 .pos-help { width: 1.4rem; height: 1.4rem; border-radius: 9999px; border: 1px solid rgba(255,255,255,.3); color: rgba(255,255,255,.6); font-family: Oswald, sans-serif; font-size: .75rem; line-height: 1; display: inline-flex; align-items: center; justify-content: center; transition: color .2s, border-color .2s; }

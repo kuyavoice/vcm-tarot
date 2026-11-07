@@ -48,7 +48,7 @@
       },
     };
   </script>
-  <link rel="stylesheet" href="style.css?v=20261107e">
+  <link rel="stylesheet" href="style.css?v=20261107f">
 </head>
 
 <body class="font-jp text-white antialiased overflow-x-hidden bg-night min-h-[100svh] flex flex-col">
@@ -197,10 +197,10 @@
 
         <div class="mt-10 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3">
           <button id="btn-image" class="clip-tag w-full sm:w-auto text-center bg-gold text-night font-jp font-bold tracking-widest px-8 py-3.5 hover:bg-white transition-colors">結果カードを保存</button>
-          <a id="btn-share" href="#" target="_blank" rel="noopener"
+          <button id="btn-share" type="button"
              class="clip-tag w-full sm:w-auto text-center bg-white text-night font-jp font-bold tracking-widest px-8 py-3.5 hover:bg-gold transition-colors">
             Xでシェア
-          </a>
+          </button>
           <a href="#dex" class="clip-tag w-full sm:w-auto text-center border border-gold/60 text-gold font-jp font-bold tracking-widest px-8 py-3.5 hover:bg-gold hover:text-night transition-colors">図鑑へ</a>
           <a href="https://kuyavoice.github.io/voice-connect-memorial/" class="clip-tag w-full sm:w-auto text-center border border-white/30 text-white/80 font-jp font-bold tracking-widest px-8 py-3.5 hover:bg-white hover:text-night transition-colors">公式サイトへ</a>
         </div>
@@ -329,6 +329,9 @@
     <button id="zoom-close" aria-label="閉じる" class="absolute top-4 right-4 w-11 h-11 border border-white/30 font-en text-xl hover:bg-gold hover:text-night hover:border-gold transition-colors">✕</button>
   </div>
 
+  <!-- 小さな通知（画像コピー済み など） -->
+  <div id="toast" class="hidden fixed left-1/2 bottom-24 -translate-x-1/2 z-[96] max-w-[92vw] bg-night/95 border border-gold/50 px-4 py-3 font-jp text-xs text-white/85 text-center leading-relaxed shadow-lg"></div>
+
   <!-- 祝福演出（称号到達・連続記録の節目・コンプリート） -->
   <div id="cele" class="hidden">
     <div class="cele-box">
@@ -345,6 +348,10 @@
   <div id="share-modal" class="hidden fixed inset-0 z-[95] bg-night/95 overflow-y-auto">
     <div class="min-h-full flex flex-col items-center justify-center gap-4 p-4 py-12">
       <p class="font-tarot text-[11px] tracking-[.45em] text-gold">RESULT CARD</p>
+      <div class="flex gap-1 font-jp text-xs">
+        <button class="share-kind clip-tag px-3 py-1 bg-gold text-night" data-kind="tall">縦長（保存用）</button>
+        <button class="share-kind clip-tag px-3 py-1 border border-white/20 text-white/50" data-kind="wide">横長（X用）</button>
+      </div>
       <img id="share-img" src="" alt="結果カード">
       <p class="font-jp text-[11px] text-white/45 text-center">長押しでも保存できます。Xには保存した画像を添付して投稿してください。</p>
       <div class="flex flex-wrap justify-center gap-3">
@@ -383,7 +390,7 @@
     </div>
   </div>
 
-  <script src="tarot-data.js?v=20261107e"></script>
-  <script src="app.js?v=20261107e"></script>
+  <script src="tarot-data.js?v=20261107f"></script>
+  <script src="app.js?v=20261107f"></script>
 </body>
 </html>

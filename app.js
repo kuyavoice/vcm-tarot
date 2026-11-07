@@ -624,7 +624,8 @@
       side.keywords?.length ? `「${side.keywords.join("・")}」` : "",
       SITE.hashtags.join(" "),
     ].filter(Boolean).join("\n");
-    $("#btn-share").href = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(shareUrl)}`;
+    shareState.text = text; shareState.url = shareUrl;
+    shareState.intent = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(shareUrl)}`;
 
     // カウントダウン
     const tick = () => {
@@ -734,26 +735,138 @@
     g.fillStyle = "rgba(255,255,255,.5)"; g.font = "400 22px 'Noto Sans JP'"; g.fillText(`${SITE.hashtags.join("  ")}   ${SITE.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}`, W / 2, H - 80);
     return new Promise((res) => c.toBlob(res, "image/png"));
   }
-  let shareBlob = null, shareBlobUrl = null;
+  // X向けの横長カード（1200×675）。札を左、右に札名・正逆・キーワード・ラッキー・相棒
+  async function buildWideImage(card, reversed, dateKey) {
+    const side = reversed ? card.reversed : card.upright, colors = card.gemColors || ["#D4AF6A"];
+    try { await Promise.all([document.fonts.load("700 60px Cinzel"), document.fonts.load("900 40px 'Noto Sans JP'"), document.fonts.load("600 30px Oswald")]); } catch {}
+    const W = 1200, H = 675, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
+    const bgGrad = g.createLinearGradient(0, 0, W, H); bgGrad.addColorStop(0, "#111A3A"); bgGrad.addColorStop(.6, "#0B1026"); bgGrad.addColorStop(1, "#060913");
+    g.fillStyle = bgGrad; g.fillRect(0, 0, W, H);
+    const art = await loadImg(card.image);
+    if (art) { g.save(); g.globalAlpha = .32; g.filter = "blur(36px)"; g.drawImage(art, -200, -500, W + 400, (W + 400) * 16 / 9); g.restore(); g.fillStyle = "rgba(6,9,19,.5)"; g.fillRect(0, 0, W, H); }
+    const rg = g.createRadialGradient(330, H / 2, 0, 330, H / 2, 520); rg.addColorStop(0, colors[0] + "44"); rg.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = rg; g.fillRect(0, 0, W, H);
+    let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 150; i++) { g.globalAlpha = .25 + rnd() * .7; g.fillStyle = "#fff"; g.beginPath(); g.arc(rnd() * W, rnd() * H, .6 + rnd() * 1.6, 0, 7); g.fill(); }
+    g.globalAlpha = 1; g.strokeStyle = "#D4AF6A"; g.lineWidth = 2; g.strokeRect(24, 24, W - 48, H - 48);
+    // 札（左）
+    const ch = 560, cw = Math.round(ch * 9 / 16), cx = 70, cy = (H - ch) / 2;
+    g.save(); g.shadowColor = colors[0]; g.shadowBlur = 70; g.fillStyle = "rgba(212,175,106,.35)"; roundRect(g, cx, cy, cw, ch, 16); g.fill(); g.restore();
+    g.save(); roundRect(g, cx, cy, cw, ch, 14); g.clip();
+    if (reversed) { g.translate(cx + cw / 2, cy + ch / 2); g.rotate(Math.PI); g.translate(-(cx + cw / 2), -(cy + ch / 2)); }
+    if (art) g.drawImage(art, cx, cy, cw, ch);
+    else {
+      const pg = g.createLinearGradient(0, cy, 0, cy + ch); pg.addColorStop(0, "#111A3A"); pg.addColorStop(1, "#060913"); g.fillStyle = pg; g.fillRect(cx, cy, cw, ch);
+      g.textAlign = "center"; g.fillStyle = "#D4AF6A"; g.font = "700 80px Cinzel"; g.fillText(card.numeral, cx + cw / 2, cy + ch * .45);
+      g.font = "500 24px Cinzel"; g.fillText(card.nameEn, cx + cw / 2, cy + ch * .45 + 50);
+    }
+    g.restore(); g.strokeStyle = "rgba(212,175,106,.8)"; g.lineWidth = 3; roundRect(g, cx, cy, cw, ch, 14); g.stroke();
+    // 文字（右）
+    const tx = cx + cw + 60, maxW = W - tx - 60;
+    g.textAlign = "left";
+    g.fillStyle = "#D4AF6A"; g.font = "700 22px 'Noto Sans JP'"; g.fillText(SITE.title, tx, 92);
+    g.fillStyle = "#87CEEB"; g.font = "500 18px Oswald"; g.fillText(`TODAY'S CARD  ·  ${dateKey.replace(/-/g, ".")}`, tx + g.measureText(SITE.title).width + 60, 92);
+    g.strokeStyle = "rgba(212,175,106,.45)"; g.lineWidth = 1; g.beginPath(); g.moveTo(tx, 112); g.lineTo(W - 60, 112); g.stroke();
+    g.fillStyle = "#D4AF6A"; g.font = "700 32px Cinzel"; g.fillText(card.numeral, tx, 170);
+    g.fillStyle = "#fff"; for (let sz = 64; sz >= 34; sz -= 4) { g.font = `700 ${sz}px Cinzel`; if (g.measureText(card.nameEn).width <= maxW) break; } g.fillText(card.nameEn, tx, 236);
+    g.font = "700 34px 'Noto Sans JP'"; g.fillText(card.nameJa, tx, 282);
+    const bl = reversed ? "逆位置  REVERSED" : "正位置  UPRIGHT"; g.font = "700 20px 'Noto Sans JP'"; const bw = g.measureText(bl).width + 44;
+    g.fillStyle = reversed ? "#111A3A" : "#D4AF6A"; g.beginPath(); g.moveTo(tx, 306); g.lineTo(tx + bw, 306); g.lineTo(tx + bw - 12, 342); g.lineTo(tx, 342); g.closePath(); g.fill();
+    if (reversed) { g.strokeStyle = "#87CEEB"; g.lineWidth = 1.5; g.stroke(); }
+    g.fillStyle = reversed ? "#87CEEB" : "#060913"; g.fillText(bl, tx + 16, 332);
+    g.fillStyle = "#D4AF6A"; g.font = "500 24px 'Noto Sans JP'"; g.fillText((side.keywords || []).map((k) => `「${k}」`).join(" "), tx, 392);
+    // ラッキー／相棒
+    const ly = 470;
+    colors.forEach((col, i) => { g.fillStyle = col; g.beginPath(); g.arc(tx + 18 + i * 34, ly, 18, 0, 7); g.fill(); g.strokeStyle = "#060913"; g.lineWidth = 3; g.stroke(); });
+    const lx = tx + 44 + (colors.length - 1) * 34;
+    g.fillStyle = "rgba(255,255,255,.55)"; g.font = "500 15px Oswald"; g.fillText("LUCKY COLOR", lx, ly - 10);
+    g.fillStyle = "#fff"; for (let sz = 24; sz >= 16; sz -= 2) { g.font = `700 ${sz}px 'Noto Sans JP'`; if (g.measureText(card.gem).width <= 360 - (lx - tx)) break; } g.fillText(card.gem, lx, ly + 16);
+    const px = tx + 470, pr = 44;
+    const face = await loadImg(faceUrl(card.characters[0].name));
+    const por = face || await loadImg(portraitUrl(card.characters[0].name), true);
+    if (por) {
+      try {
+        g.fillStyle = "#111A3A"; g.beginPath(); g.arc(px, ly, pr, 0, 7); g.fill();
+        g.save(); g.beginPath(); g.arc(px, ly, pr, 0, 7); g.clip();
+        if (face) g.drawImage(por, px - pr, ly - pr, pr * 2, pr * 2);
+        else { const s = Math.max(pr * 2 / por.width, pr * 2 / por.height) * 1.6; g.drawImage(por, px - por.width * s / 2, ly - pr - 10, por.width * s, por.height * s); }
+        g.restore(); g.strokeStyle = "#D4AF6A"; g.lineWidth = 2; g.beginPath(); g.arc(px, ly, pr, 0, 7); g.stroke();
+      } catch {}
+    }
+    g.fillStyle = "rgba(255,255,255,.55)"; g.font = "500 15px Oswald"; g.fillText("TODAY'S PARTNER", px + pr + 14, ly - 10);
+    g.fillStyle = "#fff"; for (let sz = 22; sz >= 14; sz -= 2) { g.font = `700 ${sz}px 'Noto Sans JP'`; if (g.measureText(partnerLabel(card)).width <= W - 60 - (px + pr + 14)) break; } g.fillText(partnerLabel(card), px + pr + 14, ly + 16);
+    g.fillStyle = "#87CEEB"; g.font = "600 18px Oswald"; g.fillText("VOICE CONNECT MEMORIAL", tx, H - 70);
+    g.fillStyle = "rgba(255,255,255,.45)"; g.font = "400 15px 'Noto Sans JP'"; g.fillText(`${SITE.hashtags.join("  ")}   ${SITE.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}`, tx, H - 46);
+    return new Promise((res) => c.toBlob(res, "image/png"));
+  }
+
+  /* ---------- トースト ---------- */
+  let toastTimer = 0;
+  function toast(html, ms = 6000) {
+    const t = $("#toast"); t.innerHTML = html; t.classList.remove("hidden");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add("hidden"), ms);
+  }
+
+  /* ---------- Xでシェア（画像つき）。スマホ＝共有シート／PC＝画像をコピーして投稿画面へ ---------- */
+  const shareState = { text: "", url: "", intent: "" };
+  $("#btn-share").addEventListener("click", async () => {
+    const btn = $("#btn-share");
+    if (btn.disabled) return;
+    const key = todayKey(), draw = drawFor(key), card = tarotData[draw.card];
+    const fullText = `${shareState.text}\n${shareState.url}`;
+    const canShareFiles = navigator.canShare && navigator.canShare({ files: [new File([new Blob()], "x.png", { type: "image/png" })] });
+    btn.disabled = true; const label = btn.textContent; btn.textContent = "画像を用意中…";
+    try {
+      if (canShareFiles) {
+        // スマホ: 共有シートから X を選ぶと画像＋本文が入る
+        const blob = await buildWideImage(card, draw.reversed, key);
+        const file = new File([blob], `kuya-tarot_${key}.png`, { type: "image/png" });
+        try { await navigator.share({ files: [file], text: fullText }); }
+        catch (e) { if (e && e.name !== "AbortError") window.open(shareState.intent, "_blank", "noopener"); }
+        return;
+      }
+      if (navigator.clipboard && window.ClipboardItem && isSecureContext) {
+        // PC: 画像をクリップボードへ（ユーザー操作の直後に呼ぶ必要があるので Promise で渡す）
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ "image/png": buildWideImage(card, draw.reversed, key) })]);
+          const w = window.open(shareState.intent, "_blank", "noopener");
+          toast(`画像をコピーしました。開いた投稿画面で <span class="font-en text-gold">Ctrl+V</span>（Macは ⌘V）すると画像が付きます。${w ? "" : `<br><a class="text-accent underline" href="${esc(shareState.intent)}" target="_blank" rel="noopener">投稿画面を開く ↗</a>`}`, 9000);
+          return;
+        } catch { /* コピー不可 → 下へ */ }
+      }
+      window.open(shareState.intent, "_blank", "noopener");
+      toast("この環境では画像を自動で付けられません。「結果カードを保存」した画像を投稿に添付してください。", 7000);
+    } finally { btn.disabled = false; btn.textContent = label; }
+  });
+
+  let shareBlob = null, shareBlobUrl = null, shareWideBlob = null, shareWideUrl = null, shareKind = "tall";
+  function showShareKind(kind) {
+    shareKind = kind;
+    const url = kind === "wide" ? shareWideUrl : shareBlobUrl, blob = kind === "wide" ? shareWideBlob : shareBlob;
+    $("#share-img").src = url; $("#share-dl").href = url;
+    $("#share-dl").download = `kuya-tarot_${todayKey()}${kind === "wide" ? "_x" : ""}.png`;
+    document.querySelectorAll(".share-kind").forEach((b) => { const on = b.dataset.kind === kind; b.className = `share-kind clip-tag px-3 py-1 ${on ? "bg-gold text-night" : "border border-white/20 text-white/50"}`; });
+    const file = new File([blob], "kuya-tarot.png", { type: "image/png" });
+    $("#share-native").classList.toggle("hidden", !(navigator.canShare && navigator.canShare({ files: [file] })));
+  }
+  document.querySelectorAll(".share-kind").forEach((b) => b.addEventListener("click", () => showShareKind(b.dataset.kind)));
   $("#btn-image").addEventListener("click", async () => {
     const btn = $("#btn-image");
     if (btn.disabled) return;
     btn.disabled = true; btn.textContent = "生成中…";
     try {
       const key = todayKey(), draw = drawFor(key);
-      shareBlob = await buildResultImage(tarotData[draw.card], draw.reversed, key);
+      [shareBlob, shareWideBlob] = await Promise.all([buildResultImage(tarotData[draw.card], draw.reversed, key), buildWideImage(tarotData[draw.card], draw.reversed, key)]);
       if (shareBlobUrl) URL.revokeObjectURL(shareBlobUrl);
-      shareBlobUrl = URL.createObjectURL(shareBlob);
-      $("#share-img").src = shareBlobUrl; $("#share-dl").href = shareBlobUrl;
-      $("#share-dl").download = `kuya-tarot_${key}.png`;
-      const file = new File([shareBlob], "kuya-tarot.png", { type: "image/png" });
-      $("#share-native").classList.toggle("hidden", !(navigator.canShare && navigator.canShare({ files: [file] })));
+      if (shareWideUrl) URL.revokeObjectURL(shareWideUrl);
+      shareBlobUrl = URL.createObjectURL(shareBlob); shareWideUrl = URL.createObjectURL(shareWideBlob);
+      showShareKind("tall");
       $("#share-modal").classList.remove("hidden");
     } finally { btn.disabled = false; btn.textContent = "結果カードを保存"; }
   });
   $("#share-native").addEventListener("click", () => {
-    if (!shareBlob) return;
-    navigator.share({ files: [new File([shareBlob], "kuya-tarot.png", { type: "image/png" })], text: `${SITE.title}で引いた、今日の私の一枚 ${SITE.hashtags.join(" ")}` }).catch(() => {});
+    const blob = shareKind === "wide" ? shareWideBlob : shareBlob;
+    if (!blob) return;
+    navigator.share({ files: [new File([blob], `kuya-tarot_${todayKey()}.png`, { type: "image/png" })], text: `${shareState.text}\n${shareState.url}` }).catch(() => {});
   });
   const closeShare = () => $("#share-modal").classList.add("hidden");
   $("#share-close").addEventListener("click", closeShare);
