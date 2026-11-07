@@ -261,6 +261,9 @@
   function show(name) {
     screens.forEach((s) => $(`#screen-${s}`).classList.toggle("hidden", s !== name));
     $("#bg-art").classList.toggle("hidden", name !== "result");
+    // 画面が切り替わったら開いているモーダルは閉じる
+    dexModal.classList.add("hidden"); $("#share-modal").classList.add("hidden"); zoom.classList.add("hidden");
+    document.body.style.overflow = "";
     $('[data-nav="dex"]').classList.toggle("text-gold", name === "dex");
     window.scrollTo({ top: 0, behavior: "instant" });
     clearInterval(countdownTimer);
