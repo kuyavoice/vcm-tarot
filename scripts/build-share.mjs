@@ -19,7 +19,7 @@ mkdirSync(resolve(root, "ogp"), { recursive: true });
 
 for (const card of tarotData) {
   const who = card.group || card.characters.map((c) => c.name).join("・");
-  const title = `${card.numeral} ${card.nameEn}（${card.nameJa}）── ${who}｜${SITE.title}`;
+  const title = `${card.numeral} ${card.nameEn}（${card.nameJa}）── ${who}｜${SITE.title}${SITE.subtitle ? " " + SITE.subtitle : ""}`;
   const desc = `${SITE.title}：宵月空夜が引いてくれる今日の一枚。あなたの札は？ 22枚の札はすべて『ボイスコネクトメモリアル』のキャラクター。`;
   const pageUrl = abs(`share/${card.id}.html`);
   const html = `<!DOCTYPE html>
@@ -57,7 +57,7 @@ for (const card of tarotData) {
 
 // OGP生成スクリプト（scripts/build_ogp.py）向けのマニフェスト
 const manifest = {
-  site: { title: SITE.title, titleEn: SITE.titleEn, url: SITE.url },
+  site: { title: SITE.title, subtitle: SITE.subtitle || "", titleEn: SITE.titleEn, url: SITE.url },
   cards: tarotData.map((c) => ({
     id: c.id, numeral: c.numeral, nameEn: c.nameEn, nameJa: c.nameJa,
     who: c.group || c.characters.map((x) => x.name).join("・"),

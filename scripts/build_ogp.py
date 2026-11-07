@@ -201,9 +201,11 @@ def build_site_ogp(site: dict, fonts: dict, out: Path):
     else:
         img = background(seed=99)
     d = ImageDraw.Draw(img, "RGBA")
-    d.text((W / 2, H - 200), site["titleEn"], font=fonts["cinzel"](26, 500), fill=GOLD, anchor="mm")
-    d.text((W / 2, H - 130), site["title"], font=fonts["noto"](84, 900), fill=WHITE, anchor="mm")
-    d.text((W / 2, H - 62), "宵月空夜が引く、今日の一枚　｜　VOICE CONNECT MEMORIAL", font=fonts["noto"](22, 400), fill=ACCENT, anchor="mm")
+    d.text((W / 2, H - 214), site["titleEn"], font=fonts["cinzel"](26, 500), fill=GOLD, anchor="mm")
+    d.text((W / 2, H - 146), site["title"], font=fonts["noto"](84, 900), fill=WHITE, anchor="mm")
+    sub = site.get("subtitle") or "宵月空夜が引く、今日の一枚"
+    d.text((W / 2, H - 92), sub, font=fonts["noto"](28, 500), fill=(235, 235, 245), anchor="mm")
+    d.text((W / 2, H - 50), "VOICE CONNECT MEMORIAL", font=fonts["oswald"](20, 600), fill=ACCENT, anchor="mm")
     img.save(out, "JPEG", quality=88, optimize=True, progressive=True)
 
 

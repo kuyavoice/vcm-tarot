@@ -1,5 +1,5 @@
 /* =====================================================================
-   『空夜の占い』 app.js
+   『言ノ葉のアルカナ』 app.js
    画面: entry（入口）/ draw（引く）/ result（結果）/ dex（図鑑）
    保存: localStorage（vcm-tarot:seed / draws / dex / extra）
    ===================================================================== */
@@ -423,6 +423,7 @@
   function renderEntry() {
     $("#site-title").textContent = SITE.title;
     $("#site-title-en").textContent = SITE.titleEn;
+    $("#site-subtitle").textContent = SITE.subtitle || "";
     const todays = hasDrawnToday() ? drawFor(todayKey()) : null;
     const navName = todays?.navigator;
     const nav = navName ? navigators.find((n) => n.name === navName) : null;
@@ -684,8 +685,9 @@
     g.globalAlpha = 1; g.strokeStyle = "#D4AF6A"; g.lineWidth = 2; g.strokeRect(36, 36, W - 72, H - 72);
     g.textAlign = "center"; g.fillStyle = "#D4AF6A"; g.font = "500 26px Cinzel"; g.fillText(SITE.titleEn.split("").join(" "), W / 2, 120);
     g.fillStyle = "#fff"; g.font = "900 54px 'Noto Sans JP'"; g.fillText(SITE.title, W / 2, 190);
-    g.fillStyle = "#87CEEB"; g.font = "500 24px Oswald"; g.fillText(`TODAY'S CARD  ·  ${dateKey.replace(/-/g, ".")}`, W / 2, 236);
-    const cw = 500, ch = cw * 16 / 9, cx = (W - cw) / 2, cy = 270;
+    if (SITE.subtitle) { g.fillStyle = "rgba(255,255,255,.75)"; g.font = "500 22px 'Noto Sans JP'"; g.fillText(SITE.subtitle, W / 2, 226); }
+    g.fillStyle = "#87CEEB"; g.font = "500 24px Oswald"; g.fillText(`TODAY'S CARD  ·  ${dateKey.replace(/-/g, ".")}`, W / 2, SITE.subtitle ? 262 : 236);
+    const cw = 500, ch = cw * 16 / 9, cx = (W - cw) / 2, cy = SITE.subtitle ? 290 : 270;
     g.save(); g.shadowColor = colors[0]; g.shadowBlur = 90; g.fillStyle = "rgba(212,175,106,.35)"; roundRect(g, cx, cy, cw, ch, 20); g.fill(); g.restore();
     g.save(); roundRect(g, cx, cy, cw, ch, 18); g.clip();
     if (reversed) { g.translate(cx + cw / 2, cy + ch / 2); g.rotate(Math.PI); g.translate(-(cx + cw / 2), -(cy + ch / 2)); }
@@ -764,7 +766,9 @@
     const tx = cx + cw + 60, maxW = W - tx - 60;
     g.textAlign = "left";
     g.fillStyle = "#D4AF6A"; g.font = "700 22px 'Noto Sans JP'"; g.fillText(SITE.title, tx, 92);
-    g.fillStyle = "#87CEEB"; g.font = "500 18px Oswald"; g.fillText(`TODAY'S CARD  ·  ${dateKey.replace(/-/g, ".")}`, tx + g.measureText(SITE.title).width + 60, 92);
+    let hx = tx + g.measureText(SITE.title).width + 14;
+    if (SITE.subtitle) { g.fillStyle = "rgba(255,255,255,.7)"; g.font = "500 15px 'Noto Sans JP'"; g.fillText(SITE.subtitle, hx, 92); hx += g.measureText(SITE.subtitle).width + 24; }
+    g.fillStyle = "#87CEEB"; g.font = "500 18px Oswald"; g.fillText(`TODAY'S CARD  ·  ${dateKey.replace(/-/g, ".")}`, hx, 92);
     g.strokeStyle = "rgba(212,175,106,.45)"; g.lineWidth = 1; g.beginPath(); g.moveTo(tx, 112); g.lineTo(W - 60, 112); g.stroke();
     g.fillStyle = "#D4AF6A"; g.font = "700 32px Cinzel"; g.fillText(card.numeral, tx, 170);
     g.fillStyle = "#fff"; for (let sz = 64; sz >= 34; sz -= 4) { g.font = `700 ${sz}px Cinzel`; if (g.measureText(card.nameEn).width <= maxW) break; } g.fillText(card.nameEn, tx, 236);
@@ -1215,5 +1219,5 @@
   const introSeen = (() => { try { return sessionStorage.getItem("vcm-tarot:intro"); } catch { return "1"; } })();
   const wantsIntro = params.has("intro") || (!introSeen && (location.hash === "" || location.hash === "#entry"));
   if (wantsIntro && !reduceMotion) playOpening();
-  console.log("%c KUYA'S TAROT %c 今日の一枚は、あなたのためだけに。", "background:#D4AF6A;color:#060913;font-weight:bold;padding:2px 6px", "color:#87CEEB");
+  console.log("%c KOTONOHA ARCANA %c 今日の一枚は、あなたのためだけに。", "background:#D4AF6A;color:#060913;font-weight:bold;padding:2px 6px", "color:#87CEEB");
 })();

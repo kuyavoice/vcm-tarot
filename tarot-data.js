@@ -1,5 +1,5 @@
 /* =====================================================================
-   『空夜の占い（仮）』 札データ
+   『言ノ葉のアルカナ 〜空夜のタロット占い〜』 札データ
    ---------------------------------------------------------------------
    - 文章（text / kuyaLine）・ボイス（voice / charVoice）は後から差し替える前提。
      空欄（"" / null）のままでも画面は崩れない。
@@ -10,13 +10,14 @@
    ===================================================================== */
 
 const SITE = {
-  title: "空夜の占い",            // 仮称。決定後に差し替え
-  titleEn: "KUYA'S TAROT",
+  title: "言ノ葉のアルカナ",        // 正式名（2026-11-08 決定）
+  subtitle: "〜空夜のタロット占い〜",
+  titleEn: "KOTONOHA ARCANA",
   url: "https://kuyavoice.github.io/vcm-tarot/",
   portalUrl: "https://kuyavoice.github.io/voice-connect-memorial/",
   xUrl: "https://x.com/ku_yavoice",
   youtubeUrl: "https://www.youtube.com/@VoiceConnectMemorial",
-  hashtags: ["#空夜の占い", "#ボイスコネクトメモリアル"], // 仮
+  hashtags: ["#言ノ葉アルカナ", "#ボイスコネクトメモリアル"],
   // 入口の挨拶文【ドラフト・未監修】。オープニングの台詞にも使う
   greeting: "……ようこそ。ここは学園に届いた、ちょっと変わった依頼の片隅。\n今日の一枚、引いていきませんか。",
   // オープニング（初回訪問時に1セッション1回。?intro で強制再生）の一枚絵と字幕【ドラフト】
