@@ -239,8 +239,9 @@
     zoomBody.innerHTML = `<div class="card-view ${reversed ? "is-reversed" : ""} relative">${cardMarkup(card, { faceUp: true })}</div>`;
     resetZoom();
     zoom.classList.remove("hidden");
+    modalOpened(zoom, "#zoom-close");
   }
-  function closeZoom() { zoom.classList.add("hidden"); zoomBody.innerHTML = ""; resetZoom(); }
+  function closeZoom() { zoom.classList.add("hidden"); zoomBody.innerHTML = ""; resetZoom(); modalClosed(); }
   $("#zoom-close").addEventListener("click", closeZoom);
   zoom.addEventListener("click", (e) => { if (e.target === zoom && !zs.moved) closeZoom(); });
   zoom.addEventListener("wheel", (e) => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
@@ -376,10 +377,14 @@
   if (tarotData.some((c) => c.upright.voice || c.reversed.voice || c.charVoice)) $("#ai-voice-note").classList.remove("hidden");
 
   /* ---------- 入口のキービジュアル（動画があれば動画） ---------- */
+  const KV_SRCSET = KV_IMAGE === "kv.webp" ? "kv_960.webp 960w, kv_1280.webp 1280w, kv.webp 1600w" : "";
   (function mountKv() {
     const box = $("#kv-media");
     const img = document.createElement("img");
     img.src = KV_IMAGE; img.alt = "占い師の空夜"; img.className = "absolute inset-0 w-full h-full object-cover object-top";
+    // 画面幅に合わせて 960 / 1280 / 1600px 版を出し分け（index.html の preload と同じ組）
+    if (KV_SRCSET) { img.srcset = KV_SRCSET; img.sizes = "100vw"; }
+    img.fetchPriority = "high";
     img.decoding = "async"; img.onerror = () => { img.style.opacity = 0; };
     box.appendChild(img);
     if (KV_VIDEO) {
@@ -806,7 +811,7 @@
   /* ---------- トースト ---------- */
   let toastTimer = 0;
   function toast(html, ms = 6000) {
-    const t = $("#toast"); t.innerHTML = html; t.classList.remove("hidden");
+    const t = $("#toast"); t.classList.remove("hidden"); t.innerHTML = html;
     clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add("hidden"), ms);
   }
 
@@ -865,6 +870,7 @@
       shareBlobUrl = URL.createObjectURL(shareBlob); shareWideUrl = URL.createObjectURL(shareWideBlob);
       showShareKind("tall");
       $("#share-modal").classList.remove("hidden");
+      modalOpened($("#share-modal"), "#share-close");
     } finally { btn.disabled = false; btn.textContent = "結果カードを保存"; }
   });
   $("#share-native").addEventListener("click", () => {
@@ -872,7 +878,7 @@
     if (!blob) return;
     navigator.share({ files: [new File([blob], `kuya-tarot_${todayKey()}.png`, { type: "image/png" })], text: `${shareState.text}\n${shareState.url}` }).catch(() => {});
   });
-  const closeShare = () => $("#share-modal").classList.add("hidden");
+  const closeShare = () => { $("#share-modal").classList.add("hidden"); modalClosed(); };
   $("#share-close").addEventListener("click", closeShare);
   $("#share-modal").addEventListener("click", (e) => { if (e.target === $("#share-modal") || e.target === $("#share-modal").firstElementChild) closeShare(); });
 
@@ -943,12 +949,13 @@
   function openCelebration(c) {
     $("#cele-label").textContent = c.label; $("#cele-rank").textContent = c.rank; $("#cele-sub").textContent = c.sub; $("#cele-msg").textContent = c.msg;
     $("#cele").classList.remove("hidden"); playSe("celebrate");
+    modalOpened($("#cele"), "#cele-close");
     const box = $(".cele-box"); box.style.animation = "none"; void box.offsetWidth; box.style.animation = "";
     setTimeout(() => burst(innerWidth / 2, innerHeight / 2, 140, 2.2), 250);
     setTimeout(() => burst(innerWidth / 2 - 120, innerHeight / 2 - 60, 60, 2), 650);
     setTimeout(() => burst(innerWidth / 2 + 120, innerHeight / 2 - 60, 60, 2), 900);
   }
-  const closeCelebration = () => $("#cele").classList.add("hidden");
+  const closeCelebration = () => { $("#cele").classList.add("hidden"); modalClosed(); };
   $("#cele-close").addEventListener("click", closeCelebration);
   $("#cele").addEventListener("click", (e) => { if (e.target === $("#cele")) closeCelebration(); });
 
@@ -988,7 +995,8 @@
       const key = `${Y}-${String(M).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
       const dr = draws[key], future = key > t, card = dr ? tarotData[dr.card] : null;
       if (card) count++;
-      html += `<div class="day ${card ? "drawn" : future ? "future" : ""} ${key === t ? "today" : ""} ${calSel === key ? "sel" : ""}" data-key="${key}" style="--c:${card ? (card.gemColors || ["#D4AF6A"])[0] : "#D4AF6A"}">
+      const a11y = card ? ` role="button" tabindex="0" aria-label="${M}月${d}日 ${esc(card.nameJa)}${dr.reversed ? " 逆位置" : ""}"${calSel === key ? ' aria-pressed="true"' : ""}` : ' aria-hidden="true"';
+      html += `<div class="day ${card ? "drawn" : future ? "future" : ""} ${key === t ? "today" : ""} ${calSel === key ? "sel" : ""}" data-key="${key}"${a11y} style="--c:${card ? (card.gemColors || ["#D4AF6A"])[0] : "#D4AF6A"}">
         <span class="n">${d}</span>
         ${card ? `<span class="num ${dr.reversed ? "rev" : ""}">${esc(card.numeral)}</span><span class="dot"></span>` : `<span class="star">·</span>`}
       </div>`;
@@ -997,7 +1005,11 @@
     $("#month-count").textContent = count;
     const atLatest = calMonth >= t.slice(0, 7);
     $("#cal-next").disabled = atLatest; $("#cal-next").classList.toggle("opacity-30", atLatest);
-    $("#cal").querySelectorAll(".day.drawn").forEach((el) => el.addEventListener("click", () => { calSel = el.dataset.key; renderCal(); showCalDetail(calSel); }));
+    $("#cal").querySelectorAll(".day.drawn").forEach((el) => {
+      const sel = (focus) => { calSel = el.dataset.key; renderCal(); showCalDetail(calSel); if (focus) $(`#cal .day[data-key="${calSel}"]`)?.focus({ preventScroll: true }); };
+      el.addEventListener("click", () => sel(false));
+      el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); sel(true); } });
+    });
     requestAnimationFrame(drawCalLines);
   }
   // 連続して引いた日同士を線で繋ぐ（星座風）
@@ -1082,8 +1094,9 @@
     paint();
     dexModal.classList.remove("hidden");
     document.body.style.overflow = "hidden";
+    modalOpened(dexModal, "#dex-modal-close");
   }
-  function closeDexModal() { dexModal.classList.add("hidden"); document.body.style.overflow = ""; }
+  function closeDexModal() { dexModal.classList.add("hidden"); document.body.style.overflow = ""; modalClosed(); }
   $("#dex-modal-close").addEventListener("click", closeDexModal);
   dexModal.addEventListener("click", (e) => { if (e.target === dexModal || e.target === dexModal.firstElementChild) closeDexModal(); });
   document.addEventListener("keydown", (e) => {
@@ -1092,6 +1105,29 @@
     else if (!$("#cele").classList.contains("hidden")) closeCelebration();
     else if (!$("#share-modal").classList.contains("hidden")) closeShare();
     else if (!dexModal.classList.contains("hidden")) closeDexModal();
+  });
+
+  /* ---------- モーダル共通（a11y）: 開いたら中へフォーカス、閉じたら元へ戻す、Tabは中で循環 ---------- */
+  let lastFocus = null;
+  function modalOpened(el, focusSel) {
+    lastFocus = document.activeElement;
+    const target = (focusSel && $(focusSel, el)) || el;
+    requestAnimationFrame(() => target.focus({ preventScroll: true }));
+  }
+  function modalClosed() {
+    const back = lastFocus; lastFocus = null;
+    if (back && back !== document.body && document.contains(back) && typeof back.focus === "function") back.focus({ preventScroll: true });
+  }
+  const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])';
+  function openModal() { return [zoom, $("#cele"), $("#share-modal"), dexModal].find((m) => !m.classList.contains("hidden")); }
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Tab") return;
+    const m = openModal(); if (!m) return;
+    const items = [...m.querySelectorAll(FOCUSABLE)].filter((x) => x.offsetParent !== null || x === document.activeElement);
+    if (!items.length) { e.preventDefault(); m.focus(); return; }
+    const first = items[0], last = items[items.length - 1], cur = document.activeElement;
+    if (e.shiftKey && (cur === first || cur === m || !m.contains(cur))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (cur === last || !m.contains(cur))) { e.preventDefault(); first.focus(); }
   });
 
   /* ---------- 星空（ポータルと同じ生成） ---------- */
@@ -1117,6 +1153,7 @@
     $("#dbg-toggle").addEventListener("click", () => {
       const p = $("#dbg-panel"); p.classList.toggle("hidden");
       $("#dbg-toggle").textContent = p.classList.contains("hidden") ? "DEBUG ▸" : "DEBUG ▾";
+      $("#dbg-toggle").setAttribute("aria-expanded", String(!p.classList.contains("hidden")));
     });
     const dateInput = $("#dbg-date");
     const info = () => {
@@ -1170,7 +1207,7 @@
       </div>`);
     slides.push(`
       <div class="slide" data-dur="99999" style="--kb-dur: 9s; --kb-from: 0, 0; --kb-to: 0, -3%;">
-        <div class="art ph-3"><div class="starfield absolute inset-0"></div><div class="candle"></div><img src="${esc(KV_IMAGE)}" alt="" style="object-position: 66% 32%" onerror="this.remove()"></div>
+        <div class="art ph-3"><div class="starfield absolute inset-0"></div><div class="candle"></div><img src="${esc(KV_IMAGE)}"${KV_SRCSET ? ` srcset="${KV_SRCSET}" sizes="100vw"` : ""} alt="" style="object-position: 66% 32%" onerror="this.remove()"></div>
         <div class="vignette"></div>
       </div>`);
     $("#opening-slides").innerHTML = slides.join("");

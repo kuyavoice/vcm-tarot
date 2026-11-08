@@ -48,7 +48,9 @@
       },
     };
   </script>
-  <link rel="stylesheet" href="style.css?v=20261108b">
+  <!-- LCP: 入口のKV（JSで差し込むので先読みが効く） -->
+  <link rel="preload" as="image" href="kv.webp" imagesrcset="kv_960.webp 960w, kv_1280.webp 1280w, kv.webp 1600w" imagesizes="100vw" fetchpriority="high">
+  <link rel="stylesheet" href="style.css?v=20261108c">
 </head>
 
 <body class="font-jp text-white antialiased overflow-x-hidden bg-night min-h-[100svh] flex flex-col">
@@ -56,7 +58,7 @@
   <!-- ================================================================
        OPENING（初回訪問時のスライドショー。JSが SITE.intro から生成）
   ================================================================= -->
-  <div id="opening" class="hidden">
+  <div id="opening" class="hidden" role="dialog" aria-label="オープニング" tabindex="-1">
     <div id="opening-slides"></div>
     <div class="dialog">
       <span class="who clip-tag bg-gold text-night font-jp font-bold text-[11px] px-2.5 py-0.5 tracking-wider">宵月 空夜</span>
@@ -116,7 +118,7 @@
           </div>
 
           <!-- 引いた済みの日だけ: 今日の札のミニ表示 -->
-          <a id="today-mini" href="#result" class="today-mini hidden w-full max-w-xl text-left">
+          <a id="today-mini" href="#result" class="today-mini hidden w-full max-w-xl text-left" aria-label="今日の札を見る">
             <div class="mini"><img alt="" decoding="async"></div>
             <div class="min-w-0 flex-1">
               <p class="font-en text-[10px] tracking-[.3em] text-white/45">TODAY · <span class="mini-date"></span></p>
@@ -305,12 +307,12 @@
         <a href="https://x.com/ku_yavoice" target="_blank" rel="noopener" class="hover:text-accent transition-colors">X ↗</a>
         <a href="https://www.youtube.com/@VoiceConnectMemorial" target="_blank" rel="noopener" class="hover:text-accent transition-colors">YOUTUBE ↗</a>
       </nav>
-      <div class="font-jp font-light text-[10px] text-white/35 text-center leading-relaxed px-4 space-y-1">
+      <div class="font-jp font-light text-[10px] text-white/55 text-center leading-relaxed px-4 space-y-1">
         <p>この占いは娯楽としてお楽しみください。</p>
         <p>本編とは別のIF・お祭り企画です。</p>
         <p id="ai-voice-note" class="hidden">一部の音声は、キャストの許諾のもとAI音声合成を使用しています。</p>
       </div>
-      <p class="font-en text-[10px] tracking-widest text-white/30">
+      <p class="font-en text-[10px] tracking-widest text-white/45">
         &copy; 2025-2026 言峰空也 / VOICE CONNECT MEMORIAL PROJECT
       </p>
     </div>
@@ -324,17 +326,17 @@
   <canvas id="fx"></canvas>
 
   <!-- 札の全画面拡大 -->
-  <div id="zoom" class="hidden fixed inset-0 z-[95] bg-night/95 flex items-center justify-center p-4">
+  <div id="zoom" class="hidden fixed inset-0 z-[95] bg-night/95 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="札の拡大表示" tabindex="-1">
     <div id="zoom-body"></div>
     <span class="zoom-hint">PINCH / SCROLL TO ZOOM · DOUBLE TAP</span>
     <button id="zoom-close" aria-label="閉じる" class="absolute top-4 right-4 w-11 h-11 border border-white/30 font-en text-xl hover:bg-gold hover:text-night hover:border-gold transition-colors">✕</button>
   </div>
 
   <!-- 小さな通知（画像コピー済み など） -->
-  <div id="toast" class="hidden fixed left-1/2 bottom-24 -translate-x-1/2 z-[96] max-w-[92vw] bg-night/95 border border-gold/50 px-4 py-3 font-jp text-xs text-white/85 text-center leading-relaxed shadow-lg"></div>
+  <div id="toast" role="status" aria-live="polite" class="hidden fixed left-1/2 bottom-24 -translate-x-1/2 z-[96] max-w-[92vw] bg-night/95 border border-gold/50 px-4 py-3 font-jp text-xs text-white/85 text-center leading-relaxed shadow-lg"></div>
 
   <!-- 祝福演出（称号到達・連続記録の節目・コンプリート） -->
-  <div id="cele" class="hidden">
+  <div id="cele" class="hidden" role="dialog" aria-modal="true" aria-labelledby="cele-rank" tabindex="-1">
     <div class="cele-box">
       <div class="cele-ring"></div>
       <p id="cele-label" class="font-en text-[10px] tracking-[.45em] text-accent -mr-[.45em]"></p>
@@ -346,7 +348,7 @@
   </div>
 
   <!-- 結果カード画像（1080×1920）の保存・共有 -->
-  <div id="share-modal" class="hidden fixed inset-0 z-[95] bg-night/95 overflow-y-auto">
+  <div id="share-modal" class="hidden fixed inset-0 z-[95] bg-night/95 overflow-y-auto" role="dialog" aria-modal="true" aria-label="結果カード画像" tabindex="-1">
     <div class="min-h-full flex flex-col items-center justify-center gap-4 p-4 py-12">
       <p class="font-tarot text-[11px] tracking-[.45em] text-gold">RESULT CARD</p>
       <div class="flex gap-1 font-jp text-xs">
@@ -364,7 +366,7 @@
   </div>
 
   <!-- 図鑑の詳細モーダル -->
-  <div id="dex-modal" class="hidden fixed inset-0 z-[90] bg-night/92 overflow-y-auto">
+  <div id="dex-modal" class="hidden fixed inset-0 z-[90] bg-night/92 overflow-y-auto" role="dialog" aria-modal="true" aria-label="札の詳細" tabindex="-1">
     <div class="min-h-full flex items-start sm:items-center justify-center p-4 py-16">
       <div class="relative w-full max-w-3xl bg-midnight/90 border border-gold/30 p-4 sm:p-8">
         <div id="dex-modal-body"></div>
@@ -378,7 +380,7 @@
 
   <!-- デバッグパネル（?debug=1） -->
   <div id="debug" class="hidden fixed bottom-4 right-4 z-[60] bg-night/95 border border-accent/40 p-3 font-en text-xs tracking-wider text-white/80 w-64 space-y-2">
-    <button id="dbg-toggle" class="text-accent font-bold w-full text-left">DEBUG ▾</button>
+    <button id="dbg-toggle" class="text-accent font-bold w-full text-left" aria-expanded="true" aria-controls="dbg-panel">DEBUG ▾</button>
     <div id="dbg-panel" class="space-y-2">
     <label class="block">日付（JST）<input id="dbg-date" type="date" class="mt-1 w-full bg-deepblue border border-white/20 px-2 py-1 text-white"></label>
     <div class="grid grid-cols-2 gap-2">
@@ -391,7 +393,7 @@
     </div>
   </div>
 
-  <script src="tarot-data.js?v=20261108b"></script>
-  <script src="app.js?v=20261108b"></script>
+  <script src="tarot-data.js?v=20261108c"></script>
+  <script src="app.js?v=20261108c"></script>
 </body>
 </html>

@@ -332,3 +332,7 @@ body { background: #060913; }
   .tcard.flipped.rev .tcard-inner { transition: none !important; }
   .fade-only { transition: opacity .3s ease !important; }
 }
+
+/* ---------- キーボード操作の見える目印（a11y）: マウス・タップでは出ない ---------- */
+:focus-visible { outline: 2px solid #D4AF6A; outline-offset: 2px; }
+.tcard:focus-visible, .day.drawn:focus-visible { outline-offset: 3px; }
