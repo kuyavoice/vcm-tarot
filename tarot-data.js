@@ -347,8 +347,65 @@ const extraCard = {
   message: "", // ルナからの短いメッセージ【未定】
 };
 
+/* キャラソン（結果画面「TODAY'S SONG」。2026-11-11）
+   ポータル index.html の musics と同じ曲。**新曲が出たらポータルとここの両方に追加する**。
+   キーは tarotData の characters[].name と同じ表記。曲の無いキャラ（詩音・久遠）は書かない＝枠ごと非表示 */
+const characterSongs = {
+  "宵月 空夜":   [{ title: "Shattered Skies 【Side: Sky】", url: "https://youtu.be/E3VK3FY9aRU" }],
+  "狐森 雪人":   [{ title: "白銀の残響 【Side: Snow】", url: "https://youtu.be/qPkyC4R_FMs" }],
+  "天宮 澪":     [{ title: "レイニーキャット・グルーヴ", url: "https://youtu.be/1OvzyPwushI" }],
+  "晴山 樹":     [{ title: "最強コンテニュー！", url: "https://youtu.be/FXrCbpcx0g8" }],
+  "鈴鳴 拳士郎": [{ title: "この食卓が約束の場所", url: "https://youtu.be/Y1jGzbyolMs" }],
+  "嘉地 杏子":   [{ title: "籠中独白", url: "https://youtu.be/bV-LxqzRRZs" }],
+  "月景 遼":     [{ title: "Sound Sniper", url: "https://youtu.be/tQ4GdGBXKUM" }],
+  "月惺 あめ":   [{ title: "月光のレシピ", url: "https://youtu.be/_iO-fhgY44s" }],
+  "寿 律花":     [{ title: "マカロン・マジック！", url: "https://youtu.be/oZbCrHeESig" }],
+  "音染 悠理":   [{ title: "静寂のレゾナンス", url: "https://youtu.be/9IZTCrU6Uus" }],
+  "片桐 玄人":   [{ title: "顕現せよ我が物語", url: "https://youtu.be/KQ4A00VgxrA" }],
+  "月怜 瑞穂":   [{ title: "蒼のメロディー", url: "https://youtu.be/TRTXt_4OmiQ" }, { title: "怜水閃 Clear Sky", url: "https://youtu.be/T9weX02q6-E" }],
+  "護乃 豪":     [{ title: "SUPER WILD", url: "https://youtu.be/6nxCNDYN8-Q" }],
+  "振須 響":     [{ title: "SHARPENS YOU UP!", url: "https://youtu.be/VEQmF3HMCEU" }],
+  "蜂城 美麗":   [{ title: "JUDGMENT EYE", url: "https://youtu.be/4nN5tEK5MPU" }],
+  "瀬田 奏真":   [{ title: "Route Finder", url: "https://youtu.be/drL7-AWHtDc" }],
+  "孤ヶ爪 ミヤコ": [{ title: "First Runner's Beat", url: "https://youtu.be/JRTWOZhgYco" }],
+  "弼辺 徹":     [{ title: "世界は一冊の薄い本", url: "https://youtu.be/3ISm376x6pw" }],
+  "呱々崎 璦萌": [{ title: "神様！ぜんりょくエール！", url: "https://youtu.be/WcspzHUGQmk" }],
+  "若宮 征士郎": [{ title: "伴奏者 ―ACCOMPANIST―", url: "https://youtu.be/JulwBF77Jmw" }],
+  "一色 紗理":   [{ title: "午前三時の処方箋", url: "https://youtu.be/JhSJAtN4W_U" }],
+};
+
+/* 要石のカット（結果画面の宝石。2026-11-11・割り当てはドラフト）。キーは札の id、並びは gemColors と同じ順。
+   kind: "round"=ブリリアント / "step"=角型（エメラルドカット） / "cab"=丸い磨き石（カボション）
+   fx:   "band"=光の帯 / "star"=六条の星 / "sheen"=青白い光 / "flecks"=遊色・粒（fc に色） / "metal"=金属光沢 / "needles"=金の針 / "shift"=2色が入れ替わる（1石で gemColors の2色を使う）
+   書いていない札は round 1石になる */
+const OPAL_FLECKS = ["#38E1C6", "#5C7CFF", "#FF5FA2", "#F6D34A", "#52E06A"];
+const gemCuts = {
+  "00": [{ kind: "step" }],                       // アクアマリン
+  "01": [{ kind: "round" }],                      // アメジスト
+  "02": [{ kind: "round" }],                      // シトリン
+  "03": [{ kind: "cab" }],                        // 琥珀
+  "04": [{ kind: "cab", fx: "metal" }],           // ヘマタイト
+  "05": [{ kind: "round" }],                      // ペリドット
+  "06": [{ kind: "cab", fx: "sheen" }, { kind: "round" }],   // 白蝶貝＋緋色の宝石
+  "07": [{ kind: "cab", fx: "band" }],            // タイガーアイ
+  "08": [{ kind: "cab" }],                        // レッドジャスパー
+  "09": [{ kind: "step" }, { kind: "round" }],    // エメラルド＋インペリアルトパーズ
+  "10": [{ kind: "cab", fx: "flecks", fc: ["#E8C873", "#F4E3A8"] }],   // ラピスラズリ（金の粒）
+  "11": [{ kind: "round" }],                      // ルビー
+  "12": [{ kind: "step" }],                       // タンザナイト
+  "13": [{ kind: "cab", fx: "band" }],            // キャッツアイ
+  "14": [{ kind: "round" }],                      // ミントガーネット
+  "15": [{ kind: "cab", fx: "flecks", fc: OPAL_FLECKS }],    // ブラックオパール（遊色）
+  "16": [{ kind: "round", fx: "needles" }],       // ルチルクォーツ
+  "17": [{ kind: "cab", fx: "star" }],            // スターサファイア
+  "18": [{ kind: "cab", fx: "sheen" }],           // ムーンストーン
+  "19": [{ kind: "cab", fx: "flecks", fc: ["#FFE0A3", "#FFF3D6", "#FFB45C"] }],   // サンストーン
+  "20": [{ kind: "round", fx: "shift" }],         // アレキサンドライト（色変わり）
+  "21": [{ kind: "step" }, { kind: "cab", fx: "flecks", fc: OPAL_FLECKS }, { kind: "cab", fx: "star" }],   // 三石
+};
+
 const CARD_BACK = "cards/back.webp";
 
 if (typeof module !== "undefined") {
-  module.exports = { SITE, REVERSED_RATE, tarotData, extraCard, CARD_BACK };
+  module.exports = { SITE, REVERSED_RATE, tarotData, extraCard, CARD_BACK, characterSongs, gemCuts };
 }

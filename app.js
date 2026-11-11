@@ -346,7 +346,7 @@
   // タブが隠れたら止め、戻ったら再開
   document.addEventListener("visibilitychange", () => {
     if (!snd.bgm || snd.muted) return;
-    if (document.hidden) snd.bgm.pause(); else snd.bgm.play().catch(() => {});
+    if (document.hidden) snd.bgm.pause(); else if (!mvOpen) snd.bgm.play().catch(() => {});
   });
   // 起動時に存在確認（HEAD）。あるものだけ使う
   let currentScreen = "entry";
@@ -407,6 +407,7 @@
     currentScreen = name; setBgm(name);
     // 画面が切り替わったら開いているモーダルは閉じる
     dexModal.classList.add("hidden"); $("#share-modal").classList.add("hidden"); zoom.classList.add("hidden"); $("#cele").classList.add("hidden");
+    closeMv(false);
     document.body.style.overflow = "";
     $('[data-nav="dex"]').classList.toggle("text-gold", name === "dex");
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -650,7 +651,7 @@
   const faceUrl = (name) => portalCharacters[name] ? "faces/" + portalCharacters[name].img.replace(/_normal\.webp$/, ".webp") : "";
   const charUrl = (name) => portalCharacters[name] ? `${SITE.portalUrl}#character-${portalCharacters[name].id}` : SITE.portalUrl;
   const partnerLabel = (card) => card.group ? `${card.group}（${card.characters.map((c) => c.name).join("・")}）` : card.characters.map((c) => c.name).join("・");
-  function renderLuck(card) {
+  function renderLuck(card, key) {
     const colors = card.gemColors || ["#D4AF6A"];
     const luckyBg = colors.length === 1 ? colors[0]
       : `conic-gradient(${colors.map((c, i) => `${c} ${i / colors.length * 100}% ${(i + 1) / colors.length * 100}%`).join(", ")})`;
@@ -667,7 +668,142 @@
     $("#buddy-imgs").innerHTML = card.characters.map((c) => faceUrl(c.name)
       ? `<img class="buddy-img" src="${esc(faceUrl(c.name))}" data-fallback="${esc(portraitUrl(c.name))}" alt="${esc(c.name)}" loading="lazy" decoding="async" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;this.dataset.fallback='';}else{this.classList.add('ph');this.removeAttribute('src');this.textContent='?';}">`
       : `<div class="buddy-img ph">?</div>`).join("");
+    // ラッキーナンバー／良い時間（端末の種＋日付。その日のうちは変わらない）
+    const lr = rng(getSeed() + "|luck|" + (key || todayKey()));
+    $("#lucky-num").textContent = 1 + Math.floor(lr() * 9);
+    $("#lucky-time").textContent = Math.floor(lr() * 24);
+    armAppraisal(card);
+    renderSongs(card);
   }
+
+  /* ---------- 要石の鑑定（石ごとのカットを SVG で描く。割り当ては tarot-data.js の gemCuts） ---------- */
+  const hexRgb = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+  const mixHex = (a, b, t) => { const A = hexRgb(a), B = hexRgb(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(",")})`; };
+  const shadeHex = (c, l) => l >= 0 ? mixHex(c, "#ffffff", Math.min(.85, l)) : mixHex(c, "#05070f", Math.min(.8, -l));
+  const svgPts = (a) => a.map((p) => p.map((v) => v.toFixed(2)).join(",")).join(" ");
+  const lcg = (seed) => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+  let gemUid = 0;
+  // ブリリアント（上から見た面: テーブル＋スター＋ベゼル＋ガードル）
+  function facetsRound() {
+    const P = (r, d) => [50 + r * Math.cos(d * Math.PI / 180), 50 + r * Math.sin(d * Math.PI / 180)];
+    const T = [...Array(8)].map((_, i) => P(19, i * 45 + 22.5)), M = [...Array(8)].map((_, i) => P(32, i * 45 + 45)), O = [...Array(16)].map((_, i) => P(46, i * 22.5 + 22.5));
+    const f = [{ p: T, b: .24 }];
+    for (let i = 0; i < 8; i++) {
+      const j = (i + 1) % 8, k = (i + 7) % 8;
+      f.push({ p: [T[i], T[j], M[i]], b: .1 });
+      f.push({ p: [T[i], M[k], O[2 * i], M[i]], b: 0 });
+      f.push({ p: [M[i], O[2 * i], O[2 * i + 1]], b: -.07 });
+      f.push({ p: [M[i], O[2 * i + 1], O[(2 * i + 2) % 16]], b: -.07 });
+    }
+    return { facets: f, outline: O };
+  }
+  // 角型（エメラルドカット: 角を落とした長方形の段々）
+  function facetsStep() {
+    const ring = (s) => { const W = 31 * s, H = 42 * s, C = 11 * s; return [[-W + C, -H], [W - C, -H], [W, -H + C], [W, H - C], [W - C, H], [-W + C, H], [-W, H - C], [-W, -H + C]].map(([x, y]) => [50 + x, 50 + y]); };
+    const r = [ring(1), ring(.76), ring(.5)], f = [{ p: r[2], b: .22 }];
+    for (let k = 0; k < 2; k++) for (let j = 0; j < 8; j++) f.push({ p: [r[k][j], r[k][(j + 1) % 8], r[k + 1][(j + 1) % 8], r[k + 1][j]], b: k ? .06 : -.06 });
+    return { facets: f, outline: r[0] };
+  }
+  // 面ごとに「左上からの光」で明暗を付ける。animated=false は色変わり用の重ね（結晶化の演出なし）
+  function facetedSvg(col, shape, seed, animated = true) {
+    const rnd = lcg(seed * 9301 + 49297);
+    return shape.facets.map((f, i) => {
+      const cx = f.p.reduce((a, p) => a + p[0], 0) / f.p.length - 50, cy = f.p.reduce((a, p) => a + p[1], 0) / f.p.length - 50, d = Math.hypot(cx, cy) || 1;
+      const l = (i ? (cx / d * -.707 + cy / d * -.707) * .34 : 0) + f.b + (rnd() - .5) * .22, delay = (.35 + rnd() * .75).toFixed(2);
+      return `<polygon${animated ? ` class="f" style="animation-delay:${delay}s"` : ""} points="${svgPts(f.p)}" fill="${shadeHex(col, l)}" stroke="${shadeHex(col, .5)}" stroke-width=".35" stroke-opacity=".5"/>`;
+    }).join("");
+  }
+  function gemSvg(col, cut, seed) {
+    const id = "gem" + (++gemUid);
+    const spark = `<path class="spark" d="M0-9 L2-2 L9 0 L2 2 L0 9 L-2 2 L-9 0 L-2-2Z" transform="translate(74 24)" fill="#fff"/>`;
+    if (cut.kind === "cab") {
+      let fx = "";
+      if (cut.fx === "band") fx = `<g class="fx"><ellipse class="sway" cx="50" cy="50" rx="3.2" ry="40" fill="#fff" opacity=".8" filter="url(#${id}b)"/></g>`;
+      if (cut.fx === "star") fx = `<g class="fx"><g class="sway" stroke="#fff" stroke-width="1.3" stroke-linecap="round" opacity=".9" filter="url(#${id}s)">${[0, 60, 120].map((a) => `<line x1="12" y1="50" x2="88" y2="50" transform="rotate(${a} 50 50)"/>`).join("")}</g><circle cx="50" cy="50" r="3" fill="#fff" opacity=".9" filter="url(#${id}s)"/></g>`;
+      if (cut.fx === "sheen") fx = `<g class="fx"><ellipse class="sway" cx="56" cy="56" rx="26" ry="15" fill="#BFD8FF" opacity=".55" filter="url(#${id}b)"/></g>`;
+      if (cut.fx === "metal") fx = `<g class="fx" filter="url(#${id}b)"><path d="M14 44 Q50 22 86 40" stroke="#fff" stroke-width="5" fill="none" opacity=".45"/><path d="M20 66 Q50 54 82 64" stroke="#fff" stroke-width="2.5" fill="none" opacity=".25"/></g>`;
+      if (cut.fx === "flecks") {
+        const rnd = lcg(seed * 131 + 7), fc = cut.fc && cut.fc.length ? cut.fc : ["#ffffff"];
+        fx = `<g class="fx">${[...Array(18)].map((_, i) => { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 34, x = 50 + r * Math.cos(a), y = 50 + r * Math.sin(a), z = 1.6 + rnd() * 3.2; return `<polygon class="twk" style="animation-delay:${(rnd() * 2.4).toFixed(2)}s" points="${svgPts([[x, y - z], [x + z * .8, y], [x, y + z], [x - z * .8, y]])}" fill="${fc[i % fc.length]}"/>`; }).join("")}</g>`;
+      }
+      return `<svg viewBox="0 0 100 100" aria-hidden="true"><defs>
+        <radialGradient id="${id}g" cx="36%" cy="30%" r="75%"><stop offset="0" stop-color="${shadeHex(col, .5)}"/><stop offset=".45" stop-color="${col}"/><stop offset="1" stop-color="${shadeHex(col, -.55)}"/></radialGradient>
+        <filter id="${id}b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.4"/></filter><filter id="${id}s" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation=".7"/></filter>
+        <clipPath id="${id}c"><circle cx="50" cy="50" r="43"/></clipPath></defs>
+        <circle class="gem-outline" cx="50" cy="50" r="44.5"/>
+        <g class="cab"><circle cx="50" cy="50" r="43.5" fill="url(#${id}g)" stroke="rgba(212,175,106,.8)" stroke-width="1"/>
+        <g clip-path="url(#${id}c)">${fx}<ellipse cx="35" cy="28" rx="14" ry="7" transform="rotate(-32 35 28)" fill="#fff" opacity=".5" filter="url(#${id}b)"/></g></g>${spark}</svg>`;
+    }
+    const shape = cut.kind === "step" ? facetsStep() : facetsRound();
+    let extra = "";
+    if (cut.fx === "needles") { const rnd = lcg(seed * 77 + 5); extra = `<g class="fx" stroke="#F3D58A" stroke-width=".7" stroke-linecap="round" opacity=".85">${[...Array(9)].map(() => { const x = 18 + rnd() * 64, y = 18 + rnd() * 64, a = rnd() * 3.14, l = 10 + rnd() * 20; return `<line x1="${(x - l * Math.cos(a)).toFixed(1)}" y1="${(y - l * Math.sin(a)).toFixed(1)}" x2="${(x + l * Math.cos(a)).toFixed(1)}" y2="${(y + l * Math.sin(a)).toFixed(1)}"/>`; }).join("")}</g>`; }
+    if (cut.fx === "shift" && cut.col2) extra = `<g class="shift">${facetedSvg(cut.col2, shape, seed, false)}</g>`;
+    return `<svg viewBox="0 0 100 100" aria-hidden="true"><defs>
+      <clipPath id="${id}c"><polygon points="${svgPts(shape.outline)}"/></clipPath>
+      <linearGradient id="${id}w" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+      <polygon class="gem-outline" points="${svgPts(shape.outline)}"/>
+      ${facetedSvg(col, shape, seed)}
+      <g clip-path="url(#${id}c)">${extra}<rect class="sweep" x="30" y="-10" width="36" height="120" fill="url(#${id}w)" transform="skewX(-18)"/></g>${spark}</svg>`;
+  }
+  function renderGems(card) {
+    const colors = card.gemColors && card.gemColors.length ? card.gemColors : ["#D4AF6A"];
+    const cuts = (typeof gemCuts !== "undefined" && gemCuts[card.id]) || colors.map(() => ({ kind: "round" }));
+    // 色変わりの石（アレキサンドライト）は1石で2色を使う
+    const list = cuts.length === 1 && cuts[0].fx === "shift" ? [{ col: colors[0], cut: { ...cuts[0], col2: colors[1] } }] : cuts.map((c, i) => ({ col: colors[i] || colors[0], cut: c }));
+    const box = $("#gems");
+    box.className = "gems" + (list.length >= 3 ? " n3" : "");
+    box.innerHTML = list.map((g, i) => `<div class="gem" style="--glow:${g.col}99">${i === 0 ? '<span class="appr-ring"></span>' : ""}${gemSvg(g.col, g.cut, (parseInt(card.id, 10) || 0) + i * 13 + 1)}</div>`).join("");
+  }
+  // 鑑定の演出は、枠が画面に入ったときに一度だけ始める
+  let apprIO = null, apprToken = 0;
+  function armAppraisal(card) {
+    const tile = $("#gem-tile"), token = ++apprToken;
+    tile.classList.remove("go"); $("#gems").className = "gems"; $("#gems").innerHTML = "";
+    apprIO?.disconnect(); apprIO = null;
+    const go = () => { if (token !== apprToken || tile.classList.contains("go")) return; apprIO?.disconnect(); renderGems(card); tile.classList.add("go"); };
+    if (!("IntersectionObserver" in window)) { go(); return; }
+    let seen = false;
+    apprIO = new IntersectionObserver((es) => { seen = true; if (es.some((e) => e.isIntersecting)) go(); }, { threshold: .6 });
+    apprIO.observe(tile);
+    setTimeout(() => { if (!seen) go(); }, 3000);   // IO が一度も発火しない環境（ヘッドレス等）の保険
+  }
+
+  /* ---------- 相棒の一曲（キャラソンをサイト内で再生。曲は tarot-data.js の characterSongs） ---------- */
+  const ytVideoId = (u) => (String(u).match(/(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/)([\w-]{11})/) || [])[1] || "";
+  function renderSongs(card) {
+    const table = typeof characterSongs !== "undefined" ? characterSongs : {};
+    const songs = card.characters.flatMap((c) => (table[c.name] || []).map((s) => ({ ...s, who: c.name })));
+    $("#song-tile").classList.toggle("hidden", !songs.length);
+    $("#songs").innerHTML = songs.map((s, i) => {
+      const vid = ytVideoId(s.url);
+      return `<button type="button" class="song-row" data-i="${i}" aria-label="${esc(s.title)} を再生">
+        <span class="song-thumb">${vid ? `<img src="https://i.ytimg.com/vi/${vid}/mqdefault.jpg" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0">` : ""}</span>
+        <span class="min-w-0 flex-1"><span class="block font-jp font-bold text-sm leading-snug truncate">${esc(s.title)}</span><span class="block font-jp text-[11px] text-white/50 mt-0.5">Vo. ${esc(s.who.replace(/\s+/g, ""))}</span></span>
+        <span class="font-en text-[11px] tracking-widest text-gold shrink-0 pr-1">▶ PLAY</span>
+      </button>`;
+    }).join("");
+    $("#songs").querySelectorAll(".song-row").forEach((b) => b.addEventListener("click", () => { const s = songs[Number(b.dataset.i)]; openMv(s.url, s.title); }));
+  }
+  const mvModal = $("#mv-modal");
+  let mvOpen = false;
+  function openMv(url, title) {
+    const vid = ytVideoId(url);
+    if (!vid) { window.open(url, "_blank", "noopener"); return; }   // 動画IDが取れないURLは外部リンクへ
+    $("#mv-title").textContent = title; $("#mv-ext").href = url;
+    $("#mv-frame").src = `https://www.youtube-nocookie.com/embed/${vid}?autoplay=1&rel=0`;
+    mvModal.classList.remove("hidden"); mvOpen = true;
+    if (snd.bgm && !snd.muted) fadeTo(snd.bgm, 0, 300, () => { if (mvOpen) snd.bgm?.pause(); });   // MV中はBGMを止める
+    modalOpened(mvModal, "#mv-close");
+  }
+  // restore=false は画面切替時（フォーカスを戻さない）
+  function closeMv(restore = true) {
+    if (!mvOpen) return;
+    mvOpen = false; mvModal.classList.add("hidden"); $("#mv-frame").src = "";
+    if (snd.bgm && !snd.muted && snd.unlocked) { snd.bgm.play().catch(() => {}); fadeTo(snd.bgm, snd.ducked ? AUDIO.bgmVolume * .3 : AUDIO.bgmVolume, 500); }
+    if (restore) modalClosed();
+  }
+  $("#mv-close").addEventListener("click", () => closeMv());
+  mvModal.addEventListener("click", (e) => { if (e.target === mvModal) closeMv(); });
 
   /* ---------- 結果カード画像（1080×1920・保存／共有用） ---------- */
   const loadImg = (src, cors) => new Promise((res) => {
@@ -868,15 +1004,143 @@
       if (shareBlobUrl) URL.revokeObjectURL(shareBlobUrl);
       if (shareWideUrl) URL.revokeObjectURL(shareWideUrl);
       shareBlobUrl = URL.createObjectURL(shareBlob); shareWideUrl = URL.createObjectURL(shareWideBlob);
+      setShareMode("result");
       showShareKind("tall");
       $("#share-modal").classList.remove("hidden");
       modalOpened($("#share-modal"), "#share-close");
     } finally { btn.disabled = false; btn.textContent = "結果カードを保存"; }
   });
   $("#share-native").addEventListener("click", () => {
+    if (shareMode === "chart") {
+      if (chartBlob) navigator.share({ files: [new File([chartBlob], chartShare.name, { type: "image/png" })], text: `${chartShare.text}\n${chartShare.url}` }).catch(() => {});
+      return;
+    }
     const blob = shareKind === "wide" ? shareWideBlob : shareBlob;
     if (!blob) return;
     navigator.share({ files: [new File([blob], `kuya-tarot_${todayKey()}.png`, { type: "image/png" })], text: `${shareState.text}\n${shareState.url}` }).catch(() => {});
+  });
+
+  /* ---------- 星図のシェア画像（1200×1200）。保存・共有の画面は結果カードと共用 ---------- */
+  // 共有モーダルの表示を「結果カード」と「星図」で切り替える
+  let shareMode = "result", chartBlob = null, chartUrl = null, chartShare = { text: "", url: "", intent: "", name: "" };
+  function setShareMode(mode) {
+    shareMode = mode;
+    const chart = mode === "chart";
+    $("#share-kinds").classList.toggle("hidden", chart);
+    $("#share-x").classList.toggle("hidden", !chart);
+    $("#share-label").textContent = chart ? "STAR CHART" : "RESULT CARD";
+    $("#share-img").alt = chart ? "星図の画像" : "結果カード";
+    $("#share-hint").textContent = chart ? "長押しでも保存できます。" : "長押しでも保存できます。Xには保存した画像を添付して投稿してください。";
+  }
+  async function buildChartImage(Y, M) {
+    const all = load(LS.draws, {}), mk = `${Y}-${String(M).padStart(2, "0")}`;
+    const dow = new Date(Date.UTC(Y, M - 1, 1)).getUTCDay(), nd = new Date(Date.UTC(Y, M, 0)).getUTCDate();
+    const draws = {}; let count = 0;
+    for (let d = 1; d <= nd; d++) { const dr = all[`${mk}-${String(d).padStart(2, "0")}`]; if (dr && tarotData[dr.card]) { draws[d] = dr; count++; } }
+    if (!count) return null;
+    // 記録: 今月は現在の連続日数、過去の月はその月の最長連続
+    let best = 0, run = 0; for (let d = 1; d <= nd; d++) { run = draws[d] ? run + 1 : 0; best = Math.max(best, run); }
+    const streak = mk === todayKey().slice(0, 7) ? Math.max(streakOf(all), 0) : best;
+    const dexCount = Object.keys(load(LS.dex, {})).length;
+    let rank = ranks[0]; ranks.forEach((r) => { if (dexCount >= r.min) rank = r; });
+    const cnt = {}; let top = null; Object.values(draws).forEach((dr) => { cnt[dr.card] = (cnt[dr.card] || 0) + 1; if (top === null || cnt[dr.card] > cnt[top]) top = dr.card; });
+    const most = tarotData[top];
+
+    try { await Promise.all([document.fonts.load("700 60px Cinzel"), document.fonts.load("900 40px 'Noto Sans JP'"), document.fonts.load("600 30px Oswald")]); } catch {}
+    const W = 1200, H = 1200, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
+    const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#111A3A"); bg.addColorStop(.55, "#0B1026"); bg.addColorStop(1, "#060913"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    const rg = g.createRadialGradient(W / 2, 560, 0, W / 2, 560, 700); rg.addColorStop(0, "rgba(135,206,235,.14)"); rg.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = rg; g.fillRect(0, 0, W, H);
+    const rnd = lcg(23);
+    for (let i = 0; i < 220; i++) { g.globalAlpha = .2 + rnd() * .6; g.fillStyle = "#fff"; g.beginPath(); g.arc(rnd() * W, rnd() * H, .5 + rnd() * 1.5, 0, 7); g.fill(); }
+    g.globalAlpha = 1; g.strokeStyle = "#D4AF6A"; g.lineWidth = 2; g.strokeRect(24, 24, W - 48, H - 48);
+    // 見出し
+    const L = 72, R = W - 72;
+    g.textAlign = "left"; g.fillStyle = "#D4AF6A"; g.font = "700 26px 'Noto Sans JP'"; g.fillText(SITE.title, L, 98);
+    if (SITE.subtitle) { const tw = g.measureText(SITE.title).width; g.fillStyle = "rgba(255,255,255,.65)"; g.font = "500 17px 'Noto Sans JP'"; g.fillText(SITE.subtitle, L + tw + 14, 98); }
+    g.textAlign = "right"; g.fillStyle = "#87CEEB"; g.font = "500 20px Oswald"; g.fillText("S T A R   C H A R T", R, 98);
+    g.strokeStyle = "rgba(212,175,106,.45)"; g.lineWidth = 1; g.beginPath(); g.moveTo(L, 118); g.lineTo(R, 118); g.stroke();
+    g.textAlign = "left"; g.fillStyle = "#fff"; g.font = "700 84px Cinzel"; g.fillText(`${Y}.${String(M).padStart(2, "0")}`, L, 208);
+    g.textAlign = "right"; g.font = "900 34px 'Noto Sans JP'"; g.fillText(`${M}月の星図`, R, 190);
+    g.fillStyle = "rgba(255,255,255,.5)"; g.font = "400 17px 'Noto Sans JP'"; g.fillText("引いた日が、線で繋がる。", R, 220);
+    // 暦
+    const rows = Math.ceil((dow + nd) / 7), gx = L, cw = (R - L) / 7, gy = 284, chh = 716 / rows;
+    g.textAlign = "center"; g.fillStyle = "rgba(255,255,255,.4)"; g.font = "500 16px Oswald"; ["S", "M", "T", "W", "T", "F", "S"].forEach((w, i) => g.fillText(w, gx + cw * i + cw / 2, gy - 14));
+    const pos = (d) => { const k = dow + d - 1; return { x: gx + (k % 7) * cw, y: gy + Math.floor(k / 7) * chh }; };
+    for (let d = 1; d <= nd; d++) { const p = pos(d); g.fillStyle = draws[d] ? "rgba(17,26,58,.75)" : "rgba(6,9,19,.4)"; g.fillRect(p.x + 3, p.y + 3, cw - 6, chh - 6); g.strokeStyle = draws[d] ? "rgba(212,175,106,.45)" : "rgba(255,255,255,.08)"; g.lineWidth = 1; g.strokeRect(p.x + 3, p.y + 3, cw - 6, chh - 6); }
+    // 連続した日を線で繋ぐ（札の下に描く。画面の星図と同じ規則）
+    g.save(); g.strokeStyle = "rgba(212,175,106,.9)"; g.lineWidth = 2.5; g.shadowColor = "#D4AF6A"; g.shadowBlur = 14; g.setLineDash([3, 7]); g.lineCap = "round";
+    for (let d = 2; d <= nd; d++) if (draws[d] && draws[d - 1]) { const a = pos(d - 1), b = pos(d); g.beginPath(); g.moveTo(a.x + cw / 2, a.y + chh / 2); g.lineTo(b.x + cw / 2, b.y + chh / 2); g.stroke(); }
+    g.restore();
+    // 札（サムネ。逆位置は逆さ・水色の枠）
+    const th = Math.min(chh - 22, 132), twd = th * 9 / 16, imgs = {};
+    await Promise.all([...new Set(Object.values(draws).map((x) => x.card))].map(async (k) => { imgs[k] = await loadImg(thumbOf(tarotData[k].image)); }));
+    for (let d = 1; d <= nd; d++) {
+      const p = pos(d), dr = draws[d];
+      g.textAlign = "left"; g.fillStyle = dr ? "rgba(255,255,255,.75)" : "rgba(255,255,255,.3)"; g.font = "500 15px Oswald"; g.fillText(String(d), p.x + 11, p.y + 23);
+      if (!dr) { g.fillStyle = "rgba(255,255,255,.25)"; g.beginPath(); g.arc(p.x + cw / 2, p.y + chh / 2, 2, 0, 7); g.fill(); continue; }
+      const card = tarotData[dr.card], col = (card.gemColors || ["#D4AF6A"])[0], x = p.x + cw / 2 - twd / 2 + 8, y = p.y + (chh - th) / 2;
+      g.save(); g.shadowColor = col; g.shadowBlur = 22; g.fillStyle = "rgba(212,175,106,.5)"; roundRect(g, x, y, twd, th, 5); g.fill(); g.restore();
+      g.save(); roundRect(g, x, y, twd, th, 5); g.clip();
+      if (dr.reversed) { g.translate(x + twd / 2, y + th / 2); g.rotate(Math.PI); g.translate(-(x + twd / 2), -(y + th / 2)); }
+      if (imgs[dr.card]) g.drawImage(imgs[dr.card], x, y, twd, th);
+      else { g.fillStyle = "#111A3A"; g.fillRect(x, y, twd, th); g.textAlign = "center"; g.fillStyle = "#D4AF6A"; g.font = "700 22px Cinzel"; g.fillText(card.numeral, x + twd / 2, y + th / 2 + 8); }
+      g.restore(); g.strokeStyle = dr.reversed ? "#87CEEB" : "rgba(212,175,106,.9)"; g.lineWidth = 1.5; roundRect(g, x, y, twd, th, 5); g.stroke();
+      g.fillStyle = col; g.beginPath(); g.arc(p.x + 16, p.y + chh - 16, 4.5, 0, 7); g.fill();
+    }
+    // 下段: 記録
+    const sy = 1070; g.strokeStyle = "rgba(212,175,106,.45)"; g.lineWidth = 1; g.beginPath(); g.moveTo(L, 1022); g.lineTo(R, 1022); g.stroke();
+    const cols = [["THIS MONTH", String(count), "日", L, 170], ["STREAK", String(streak), "日", L + 190, 170], ["TITLE", rank.ja, "", L + 380, 240], ["MOST MET", `${most.numeral} ${most.nameJa}`, "", L + 640, R - L - 640]];
+    cols.forEach(([lab, val, unit, x, maxW]) => {
+      g.textAlign = "left"; g.fillStyle = "rgba(255,255,255,.5)"; g.font = "500 14px Oswald"; g.fillText(lab.split("").join(" "), x, sy - 18);
+      const num = /^\d+$/.test(val);
+      if (num) { g.fillStyle = "#D4AF6A"; g.font = "700 46px Cinzel"; g.fillText(val, x, sy + 30); const w = g.measureText(val).width; g.fillStyle = "rgba(255,255,255,.7)"; g.font = "500 18px 'Noto Sans JP'"; g.fillText(unit, x + w + 8, sy + 28); }
+      else { g.fillStyle = "#fff"; for (let sz = 28; sz >= 16; sz -= 2) { g.font = `700 ${sz}px 'Noto Sans JP'`; if (g.measureText(val).width <= maxW) break; } g.fillText(val, x, sy + 24); }
+    });
+    g.textAlign = "left"; g.fillStyle = "#87CEEB"; g.font = "600 17px Oswald"; g.fillText("VOICE CONNECT MEMORIAL", L, H - 52);
+    g.textAlign = "right"; g.fillStyle = "rgba(255,255,255,.45)"; g.font = "400 15px 'Noto Sans JP'"; g.fillText(`${SITE.hashtags.join("  ")}   ${SITE.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}`, R, H - 52);
+    const blob = await new Promise((res) => c.toBlob(res, "image/png"));
+    return { blob, count };
+  }
+  $("#btn-chart").addEventListener("click", async () => {
+    const btn = $("#btn-chart");
+    if (btn.disabled) return;
+    const [Y, M] = calMonth.split("-").map(Number), label = btn.textContent;
+    btn.disabled = true; btn.textContent = "生成中…";
+    try {
+      const res = await buildChartImage(Y, M);
+      if (!res || !res.blob) { toast("この月は、まだ星がありません。今日の一枚から繋いでいきましょう。", 5000); return; }
+      chartBlob = res.blob;
+      if (chartUrl) URL.revokeObjectURL(chartUrl);
+      chartUrl = URL.createObjectURL(chartBlob);
+      const text = `${M}月の星図 ── ${res.count}日ぶんの星を繋ぎました。\n${SITE.hashtags.join(" ")}`;
+      chartShare = { text, url: SITE.url, intent: `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(SITE.url)}`, name: `kuya-tarot_starchart_${calMonth}.png` };
+      setShareMode("chart");
+      $("#share-img").src = chartUrl; $("#share-dl").href = chartUrl; $("#share-dl").download = chartShare.name;
+      const file = new File([chartBlob], chartShare.name, { type: "image/png" });
+      $("#share-native").classList.toggle("hidden", !(navigator.canShare && navigator.canShare({ files: [file] })));
+      $("#share-modal").classList.remove("hidden");
+      modalOpened($("#share-modal"), "#share-close");
+    } finally { btn.disabled = false; btn.textContent = label; }
+  });
+  // 星図を X へ（結果カードの「Xでシェア」と同じ流れ: スマホ＝共有シート／PC＝画像をコピーして投稿画面へ）
+  $("#share-x").addEventListener("click", async () => {
+    if (!chartBlob) return;
+    const file = new File([chartBlob], chartShare.name, { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], text: `${chartShare.text}\n${chartShare.url}` }); }
+      catch (e) { if (e && e.name !== "AbortError") window.open(chartShare.intent, "_blank", "noopener"); }
+      return;
+    }
+    if (navigator.clipboard && window.ClipboardItem && isSecureContext) {
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": chartBlob })]);
+        const w = window.open(chartShare.intent, "_blank", "noopener");
+        toast(`画像をコピーしました。開いた投稿画面で <span class="font-en text-gold">Ctrl+V</span>（Macは ⌘V）すると画像が付きます。${w ? "" : `<br><a class="text-accent underline" href="${esc(chartShare.intent)}" target="_blank" rel="noopener">投稿画面を開く ↗</a>`}`, 9000);
+        return;
+      } catch { /* コピー不可 → 下へ */ }
+    }
+    window.open(chartShare.intent, "_blank", "noopener");
+    toast("この環境では画像を自動で付けられません。「画像を保存」した画像を投稿に添付してください。", 7000);
   });
   const closeShare = () => { $("#share-modal").classList.add("hidden"); modalClosed(); };
   $("#share-close").addEventListener("click", closeShare);
@@ -1005,6 +1269,7 @@
     $("#month-count").textContent = count;
     const atLatest = calMonth >= t.slice(0, 7);
     $("#cal-next").disabled = atLatest; $("#cal-next").classList.toggle("opacity-30", atLatest);
+    $("#btn-chart").textContent = `${atLatest ? "今月" : M + "月"}の星図を画像にする`;
     $("#cal").querySelectorAll(".day.drawn").forEach((el) => {
       const sel = (focus) => { calSel = el.dataset.key; renderCal(); showCalDetail(calSel); if (focus) $(`#cal .day[data-key="${calSel}"]`)?.focus({ preventScroll: true }); };
       el.addEventListener("click", () => sel(false));
@@ -1102,6 +1367,7 @@
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     if (!zoom.classList.contains("hidden")) closeZoom();
+    else if (mvOpen) closeMv();
     else if (!$("#cele").classList.contains("hidden")) closeCelebration();
     else if (!$("#share-modal").classList.contains("hidden")) closeShare();
     else if (!dexModal.classList.contains("hidden")) closeDexModal();
@@ -1119,7 +1385,7 @@
     if (back && back !== document.body && document.contains(back) && typeof back.focus === "function") back.focus({ preventScroll: true });
   }
   const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])';
-  function openModal() { return [zoom, $("#cele"), $("#share-modal"), dexModal].find((m) => !m.classList.contains("hidden")); }
+  function openModal() { return [zoom, mvModal, $("#cele"), $("#share-modal"), dexModal].find((m) => !m.classList.contains("hidden")); }
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Tab") return;
     const m = openModal(); if (!m) return;

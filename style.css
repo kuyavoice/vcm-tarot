@@ -333,6 +333,68 @@ body { background: #060913; }
   .fade-only { transition: opacity .3s ease !important; }
 }
 
+/* ============ 要石の鑑定（結果画面・2026-11-11） ============ */
+.mini-tile { border: 1px solid rgba(212,175,106,.25); background: rgba(11,16,38,.6); backdrop-filter: blur(6px); }
+.gems { display: flex; flex-shrink: 0; }
+.gems:empty { width: 4.4rem; height: 4.4rem; border: 1px dashed rgba(212,175,106,.45); border-radius: 9999px; }
+.gems .gem + .gem { margin-left: -1.1rem; }
+.gem { width: 4.4rem; height: 4.4rem; position: relative; filter: drop-shadow(0 0 14px var(--glow, #D4AF6A)); }
+.gems.n3 .gem { width: 3.6rem; height: 3.6rem; }
+.gem svg { width: 100%; height: 100%; overflow: visible; }
+.gem .gem-outline { fill: none; stroke: #D4AF6A; stroke-width: 1.2; stroke-dasharray: 320; stroke-dashoffset: 320; animation: gem-outline .7s ease-out forwards; }
+.gem .f { opacity: 0; animation: gem-facet .5s ease-out forwards; }
+.gem .cab { opacity: 0; transform-origin: 50px 50px; animation: gem-cab .9s cubic-bezier(.2,.9,.3,1) .35s forwards; }
+.gem .fx { opacity: 0; animation: gem-fade .8s ease 1.2s forwards; }
+.gem .sweep { animation: gem-sweep 4.2s ease-in-out 1.6s infinite; }
+.gem .sway { animation: gem-sway 5s ease-in-out infinite; transform-origin: 50px 50px; }
+.gem .twk { animation: gem-twk 2.4s ease-in-out infinite; }
+.gem .shift { opacity: 0; animation: gem-shift 7s ease-in-out 2s infinite; }
+.gem .spark { opacity: 0; transform-origin: center; transform-box: fill-box; animation: gem-spark 3.2s ease-in-out 1.5s infinite; }
+@keyframes gem-outline { to { stroke-dashoffset: 0; } }
+@keyframes gem-facet { 0% { opacity: 0; filter: brightness(3); } 100% { opacity: 1; filter: brightness(1); } }
+@keyframes gem-cab { 0% { opacity: 0; transform: scale(.5); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes gem-fade { to { opacity: 1; } }
+@keyframes gem-sweep { 0%, 55% { transform: translateX(-110px); } 85%, 100% { transform: translateX(110px); } }
+@keyframes gem-sway { 0%, 100% { transform: rotate(-7deg) translateX(-4px); } 50% { transform: rotate(7deg) translateX(4px); } }
+@keyframes gem-twk { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
+@keyframes gem-shift { 0%, 35% { opacity: 0; } 50%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes gem-spark { 0%, 70%, 100% { opacity: 0; transform: scale(.3) rotate(0deg); } 80% { opacity: 1; transform: scale(1) rotate(40deg); } }
+/* 鑑定の進行: 輪 → 「鑑定中…」が消える → 名前 → 刻印（#gem-tile に .go が付くと始まる） */
+.appr-ring { position: absolute; inset: -7px; border: 1px dashed rgba(212,175,106,.7); border-radius: 9999px; animation: appr-spin 1.5s linear, appr-out .4s ease 1.3s forwards; }
+.appr-face { width: 1.25rem; height: 1.25rem; border-radius: 9999px; object-fit: cover; border: 1px solid rgba(212,175,106,.6); background: #111A3A; }
+.appr-wait { position: absolute; }
+.appr-name, .appr-stamp { opacity: 0; }
+.appr-stamp { border: 1px solid #D4AF6A; color: #D4AF6A; transform: rotate(-8deg); }
+#gem-tile.go .appr-wait { animation: appr-out .3s ease 1.15s forwards; }
+#gem-tile.go .appr-name { animation: appr-in .6s ease 1.25s forwards; }
+#gem-tile.go .appr-stamp { animation: appr-stamp .35s cubic-bezier(.2,1.4,.4,1) 1.7s forwards; }
+@keyframes appr-spin { to { transform: rotate(300deg); } }
+@keyframes appr-out { to { opacity: 0; } }
+@keyframes appr-in { from { opacity: 0; letter-spacing: .5em; } to { opacity: 1; letter-spacing: normal; } }
+@keyframes appr-stamp { from { opacity: 0; transform: rotate(-8deg) scale(1.6); } to { opacity: 1; transform: rotate(-8deg) scale(1); } }
+
+/* ============ 相棒の一曲（結果画面・2026-11-11） ============ */
+.song-row { display: flex; align-items: center; gap: .8rem; width: 100%; text-align: left; padding: .5rem; border: 1px solid transparent; transition: border-color .2s, background .2s; }
+.song-row:hover { border-color: rgba(212,175,106,.6); background: rgba(212,175,106,.08); }
+.song-thumb { position: relative; width: 6.2rem; aspect-ratio: 16/9; flex-shrink: 0; overflow: hidden; background: #111A3A; border: 1px solid rgba(212,175,106,.45); }
+.song-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.song-thumb::after { content: "▶"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: .9rem; color: #fff; background: rgba(6,9,19,.35); transition: background .2s; }
+.song-row:hover .song-thumb::after { background: rgba(212,175,106,.35); }
+.eqm { display: inline-flex; gap: 2px; align-items: flex-end; height: 10px; }
+.eqm i { width: 2px; height: 3px; background: #87CEEB; animation: eqm 1s ease-in-out infinite; }
+.eqm i:nth-child(2) { animation-delay: .2s; }
+.eqm i:nth-child(3) { animation-delay: .4s; }
+@keyframes eqm { 0%, 100% { height: 3px; } 50% { height: 10px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .gem .gem-outline, .gem .f, .gem .cab, .gem .fx { animation-duration: .01s !important; animation-delay: 0s !important; }
+  .gem .sweep, .gem .spark, .appr-ring { display: none; }
+  .gem .sway, .eqm i { animation: none !important; }
+  .gem .twk { animation: none !important; opacity: .85; }
+  .gem .shift { animation: none !important; opacity: 0; }
+  #gem-tile.go .appr-wait, #gem-tile.go .appr-name, #gem-tile.go .appr-stamp { animation-duration: .01s !important; animation-delay: 0s !important; }
+}
+
 /* ---------- キーボード操作の見える目印（a11y）: マウス・タップでは出ない ---------- */
 :focus-visible { outline: 2px solid #D4AF6A; outline-offset: 2px; }
 .tcard:focus-visible, .day.drawn:focus-visible { outline-offset: 3px; }

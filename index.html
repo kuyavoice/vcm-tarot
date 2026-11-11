@@ -50,7 +50,7 @@
   </script>
   <!-- LCP: 入口のKV（JSで差し込むので先読みが効く） -->
   <link rel="preload" as="image" href="kv.webp" imagesrcset="kv_960.webp 960w, kv_1280.webp 1280w, kv.webp 1600w" imagesizes="100vw" fetchpriority="high">
-  <link rel="stylesheet" href="style.css?v=20261108c">
+  <link rel="stylesheet" href="style.css?v=20261111">
 </head>
 
 <body class="font-jp text-white antialiased overflow-x-hidden bg-night min-h-[100svh] flex flex-col">
@@ -179,21 +179,42 @@
         <section class="mt-10">
           <p class="font-tarot text-[11px] tracking-[.45em] text-gold text-center">TODAY'S LUCK</p>
           <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div class="lucky-tile p-4 flex items-center gap-4">
-              <div class="swatch shrink-0"></div>
-              <div class="min-w-0">
+            <!-- 要石の鑑定（画面に入ったら結晶化する。石の形は tarot-data.js の gemCuts） -->
+            <div id="gem-tile" class="lucky-tile p-4 flex items-center gap-4 relative overflow-hidden order-1">
+              <div id="gems" class="gems"></div>
+              <div class="min-w-0 flex-1">
                 <p class="font-en text-[10px] tracking-[.3em] text-white/45">LUCKY COLOR</p>
-                <p id="lucky-name" class="font-jp font-bold text-base leading-snug"></p>
-                <p class="font-jp text-[11px] text-white/45 mt-0.5">美麗の鑑定 ── 今日の要石</p>
+                <div class="relative min-h-[1.5rem]">
+                  <p class="appr-wait font-jp text-xs text-white/50" aria-hidden="true">鑑定中…</p>
+                  <p id="lucky-name" class="appr-name font-jp font-bold text-base leading-snug"></p>
+                </div>
+                <p class="font-jp text-[11px] text-white/45 mt-0.5 flex items-center gap-1.5"><img class="appr-face" src="faces/mirei.webp" alt="" decoding="async" onerror="this.remove()">美麗の鑑定 ── 今日の要石</p>
+              </div>
+              <span class="appr-stamp absolute top-2 right-2 font-tarot text-[9px] tracking-[.2em] px-1.5 py-0.5" aria-hidden="true">APPRAISED</span>
+            </div>
+            <!-- ラッキーナンバー／良い時間（端末の種＋日付で決まる） -->
+            <div class="grid grid-cols-2 gap-3 self-start order-2 sm:order-3">
+              <div class="mini-tile px-4 py-3">
+                <p class="font-en text-[10px] tracking-[.3em] text-white/45">LUCKY NUMBER</p>
+                <p id="lucky-num" class="font-tarot font-bold text-gold text-3xl leading-tight tabular-nums"></p>
+              </div>
+              <div class="mini-tile px-4 py-3">
+                <p class="font-en text-[10px] tracking-[.3em] text-white/45">LUCKY TIME</p>
+                <p class="font-tarot font-bold text-gold text-3xl leading-tight tabular-nums"><span id="lucky-time"></span><span class="font-jp text-xs text-white/60 ml-1">時ごろ</span></p>
               </div>
             </div>
-            <div class="lucky-tile p-4 flex items-center gap-4">
+            <div class="lucky-tile p-4 flex items-center gap-4 order-3 sm:order-2">
               <div id="buddy-imgs" class="flex -space-x-5 shrink-0"></div>
               <div class="min-w-0 flex-1">
                 <p class="font-en text-[10px] tracking-[.3em] text-white/45">TODAY'S PARTNER</p>
                 <p id="buddy-name" class="font-jp font-bold text-base leading-snug"></p>
                 <a id="buddy-link" href="#" target="_blank" rel="noopener" class="inline-block mt-1 font-en text-[11px] tracking-widest text-accent hover:text-white transition-colors">CHARACTER PAGE ↗</a>
               </div>
+            </div>
+            <!-- 相棒の一曲（曲の無い相棒の日は枠ごと非表示。曲は tarot-data.js の characterSongs） -->
+            <div id="song-tile" class="lucky-tile p-3 hidden order-4">
+              <p class="font-en text-[10px] tracking-[.3em] text-white/45 px-1 flex items-center gap-2"><span class="eqm" aria-hidden="true"><i></i><i></i><i></i></span>TODAY'S SONG <span class="font-jp tracking-normal text-white/35">相棒の一曲</span></p>
+              <div id="songs" class="mt-1"></div>
             </div>
           </div>
         </section>
@@ -278,6 +299,9 @@
             <span class="text-white/40 text-xs">日付をタップすると、その日の札が見られます。</span>
           </div>
           <p class="mt-3 font-jp text-[11px] text-white/35">引いた日が線で繋がります。今月 <span id="month-count" class="text-gold">0</span> 日</p>
+          <div class="mt-4">
+            <button id="btn-chart" class="clip-tag border border-gold/60 text-gold font-jp font-bold text-sm tracking-widest px-6 py-2.5 hover:bg-gold hover:text-night transition-colors">今月の星図を画像にする</button>
+          </div>
         </section>
 
         <div id="dex-grid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3 sm:gap-4"></div>
@@ -350,17 +374,37 @@
   <!-- 結果カード画像（1080×1920）の保存・共有 -->
   <div id="share-modal" class="hidden fixed inset-0 z-[95] bg-night/95 overflow-y-auto" role="dialog" aria-modal="true" aria-label="結果カード画像" tabindex="-1">
     <div class="min-h-full flex flex-col items-center justify-center gap-4 p-4 py-12">
-      <p class="font-tarot text-[11px] tracking-[.45em] text-gold">RESULT CARD</p>
-      <div class="flex gap-1 font-jp text-xs">
+      <p id="share-label" class="font-tarot text-[11px] tracking-[.45em] text-gold">RESULT CARD</p>
+      <div id="share-kinds" class="flex gap-1 font-jp text-xs">
         <button class="share-kind clip-tag px-3 py-1 bg-gold text-night" data-kind="tall">縦長（保存用）</button>
         <button class="share-kind clip-tag px-3 py-1 border border-white/20 text-white/50" data-kind="wide">横長（X用）</button>
       </div>
       <img id="share-img" src="" alt="結果カード">
-      <p class="font-jp text-[11px] text-white/45 text-center">長押しでも保存できます。Xには保存した画像を添付して投稿してください。</p>
+      <p id="share-hint" class="font-jp text-[11px] text-white/45 text-center">長押しでも保存できます。Xには保存した画像を添付して投稿してください。</p>
       <div class="flex flex-wrap justify-center gap-3">
         <a id="share-dl" href="#" download="kuya-tarot.png" class="clip-tag bg-gold text-night font-jp font-bold tracking-widest px-6 py-3 hover:bg-white transition-colors">画像を保存</a>
+        <button id="share-x" class="hidden clip-tag bg-white text-night font-jp font-bold tracking-widest px-6 py-3 hover:bg-gold transition-colors">Xでシェア</button>
         <button id="share-native" class="hidden clip-tag bg-white text-night font-jp font-bold tracking-widest px-6 py-3 hover:bg-gold transition-colors">共有…</button>
         <button id="share-close" class="clip-tag border border-white/30 text-white/80 font-jp tracking-widest px-6 py-3 hover:bg-white hover:text-night transition-colors">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MVモーダル（相棒の一曲。ポータルと同じ youtube-nocookie の埋め込み） -->
+  <div id="mv-modal" class="hidden fixed inset-0 z-[95] bg-night/95 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="mv-title" tabindex="-1">
+    <div class="w-full max-w-3xl">
+      <div class="flex items-end justify-between gap-3 mb-3">
+        <div class="min-w-0">
+          <p class="font-en text-[10px] tracking-[.3em] text-accent">NOW PLAYING</p>
+          <p id="mv-title" class="font-jp font-bold text-base truncate"></p>
+        </div>
+        <button id="mv-close" aria-label="閉じる" class="w-11 h-11 border border-white/30 font-en text-xl hover:bg-gold hover:text-night hover:border-gold transition-colors shrink-0">✕</button>
+      </div>
+      <div class="relative w-full aspect-video bg-black border border-gold/40">
+        <iframe id="mv-frame" class="absolute inset-0 w-full h-full" src="" title="ミュージックビデオ" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+      </div>
+      <div class="mt-3 text-right">
+        <a id="mv-ext" href="#" target="_blank" rel="noopener" class="font-en text-xs tracking-widest text-accent hover:text-white transition-colors">WATCH ON YOUTUBE ↗</a>
       </div>
     </div>
   </div>
@@ -393,7 +437,7 @@
     </div>
   </div>
 
-  <script src="tarot-data.js?v=20261108c"></script>
-  <script src="app.js?v=20261108c"></script>
+  <script src="tarot-data.js?v=20261111"></script>
+  <script src="app.js?v=20261111"></script>
 </body>
 </html>
