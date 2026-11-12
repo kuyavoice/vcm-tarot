@@ -1689,6 +1689,7 @@
     for (let i = 0; i < slides.length; i++) {
       if (token !== opToken) return;
       slides.forEach((s, j) => s.classList.toggle("on", j === i));
+      slides[i].classList.add("seen");   // 消えていく絵も拡大したまま保つ（.on を外しても戻らない）
       if (i < slides.length - 1) { await wait(+slides[i].dataset.dur); continue; }
       await wait(1400);
       dialog.classList.add("on");

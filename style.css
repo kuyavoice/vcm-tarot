@@ -103,7 +103,8 @@ body { background: #060913; }
 #opening .slide { position: absolute; inset: 0; opacity: 0; transition: opacity 1.2s ease; }
 #opening .slide.on { opacity: 1; }
 #opening .art { position: absolute; inset: -6%; transform-origin: center; }
-#opening .slide.on .art { animation: kb var(--kb-dur, 5.5s) ease-out forwards; }
+/* 拡大は「一度表示した」印（.seen）に付ける。.on に付けると、次の絵へ切り替わる瞬間にアニメが外れて等倍へ戻ってしまう */
+#opening .slide.seen .art { animation: kb var(--kb-dur, 5.5s) ease-out forwards; }
 @keyframes kb {
   from { transform: scale(1) translate(var(--kb-from, 0, 0)); }
   to   { transform: scale(1.14) translate(var(--kb-to, 0, -2%)); }
@@ -325,7 +326,7 @@ body { background: #060913; }
   .screen { animation: none !important; }
   .tcard-inner { transition: none !important; }
   .fan .tcard { transition: opacity .3s ease !important; animation: none !important; }
-  #opening .slide.on .art, #opening .candle, #opening .shooting { animation: none !important; }
+  #opening .slide.seen .art, #opening .candle, #opening .shooting { animation: none !important; }
   .streak-star, .chart svg line, .cele-box, .cele-box::before, .cele-box::after, .cele-ring { animation: none !important; }
   .tilt { transition: none !important; }
   .tcard.flipped .tcard-inner,
