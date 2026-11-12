@@ -448,7 +448,7 @@ button.wk:hover .wk-card { transform: translateY(-3px); }
 @keyframes kvBreathe { from { transform: scale(1.015); } to { transform: scale(1.085) translate(-1%, -.8%); } }
 /* 灯りの位置は kv.webp に合わせてある（左の蝋燭＝17% 58%、光る札＝37% 74%）。KVを差し替えたらここも直す */
 .kv-glow {
-  position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+  position: absolute; top: 0; left: 0; width: 100%; aspect-ratio: 16 / 9; pointer-events: none; mix-blend-mode: screen;   /* 枠ではなく絵（16:9・上寄せ）に合わせる */
   background:
     radial-gradient(ellipse 22% 30% at 17% 58%, rgba(255,196,120,.38), transparent 70%),
     radial-gradient(ellipse 30% 26% at 37% 74%, rgba(140,170,255,.30), transparent 70%);
