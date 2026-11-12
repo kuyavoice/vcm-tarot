@@ -522,7 +522,7 @@
     fan.classList.remove("spread");
     fan.classList.add("ready");
   }
-  async function pickCard(el) {
+  async function pickCard(el, charged = false) {
     const fan = $("#fan");
     if (!fan.classList.contains("ready") || fan.classList.contains("picking")) return;
     fan.classList.add("picking");
@@ -543,7 +543,8 @@
     el.classList.add("flipped"); playSe("flip"); // 0.6s で裏返る
     await wait(reduceMotion ? 200 : 380);
     const r = el.getBoundingClientRect();
-    burst(r.left + r.width / 2, r.top + r.height / 2); playSe("reveal");   // めくれた瞬間に粒子
+    burst(r.left + r.width / 2, r.top + r.height / 2, charged ? 150 : 70, charged ? 1.7 : 1); playSe("reveal");   // めくれた瞬間に粒子（光を溜めていたら大きく）
+    buzz(charged ? [20, 40, 70] : 18);
     await wait(reduceMotion ? 0 : 320);
     if (draw.reversed) {
       el.classList.add("rev"); playSe("reversed");
@@ -582,6 +583,59 @@
     fxCtx.globalAlpha = 1;
     fxRaf = particles.length ? requestAnimationFrame(tickFx) : 0;
   }
+
+  /* ---------- 引く儀式: なぞると札が浮き、長押しで光が溜まる（離すとめくれる。タップはこれまで通り） ---------- */
+  const fanEl = $("#fan");
+  const rit = { active: false, el: null, t0: 0, raf: 0, charged: false };
+  const CHARGE_WAIT = 260, CHARGE_MS = 900;   // 押してから溜まり始めるまで／溜まりきるまで（ms）
+  const fanReady = () => fanEl.classList.contains("ready") && !fanEl.classList.contains("picking");
+  const cardAt = (e) => { const t = document.elementFromPoint(e.clientX, e.clientY); return t && fanEl.contains(t) ? t.closest(".tcard") : null; };
+  function buzz(pattern) { try { navigator.vibrate?.(pattern); } catch { /* 非対応（iOS など） */ } }
+  // 札の中心へ集まる光の粒（めくりの粒子と同じ canvas）
+  function gather(x, y, R = 80) {
+    if (reduceMotion) return;
+    const a = Math.random() * Math.PI * 2, d = R * (.8 + Math.random() * .4);
+    particles.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: -Math.cos(a) * d / 34, vy: -Math.sin(a) * d / 34, life: .75, size: 1 + Math.random() * 1.8, gold: Math.random() < .75 });
+    if (!fxRaf) fxRaf = requestAnimationFrame(tickFx);
+  }
+  function ritClear() { if (rit.el) { rit.el.classList.remove("hot", "charged"); rit.el.style.removeProperty("--charge"); } }
+  function ritFocus(el) {
+    if (el === rit.el) return;
+    ritClear();
+    if (el && rit.el) buzz(8);   // なぞって札が替わるたびに、かすかな手応え
+    rit.el = el; rit.t0 = performance.now(); rit.charged = false;
+    if (el) el.classList.add("hot");
+  }
+  function ritTick(now) {
+    rit.raf = 0;
+    if (!rit.active) return;
+    if (rit.el && !reduceMotion) {
+      const p = Math.max(0, Math.min(1, (now - rit.t0 - CHARGE_WAIT) / CHARGE_MS));
+      rit.el.style.setProperty("--charge", p.toFixed(3));
+      if (p > 0 && p < 1 && Math.random() < .45 + p * .55) { const r = rit.el.getBoundingClientRect(); gather(r.left + r.width / 2, r.top + r.height / 2, 50 + r.width * .7); }
+      if (p >= 1 && !rit.charged) { rit.charged = true; rit.el.classList.add("charged"); buzz(35); }
+    }
+    rit.raf = requestAnimationFrame(ritTick);
+  }
+  function ritEnd() {
+    rit.active = false; cancelAnimationFrame(rit.raf); rit.raf = 0;
+    ritClear(); rit.el = null; rit.charged = false;
+  }
+  fanEl.addEventListener("pointerdown", (e) => {
+    if (!fanReady() || (e.pointerType === "mouse" && e.button !== 0)) return;
+    rit.active = true; ritFocus(cardAt(e));
+    if (!rit.raf) rit.raf = requestAnimationFrame(ritTick);
+  });
+  fanEl.addEventListener("pointermove", (e) => { if (rit.active) ritFocus(cardAt(e)); });
+  fanEl.addEventListener("pointerup", (e) => {
+    if (!rit.active) return;
+    const el = cardAt(e), charged = rit.charged && el === rit.el;
+    ritEnd();
+    if (el) pickCard(el, charged);   // 扇の外で離したら選ばない
+  });
+  fanEl.addEventListener("pointercancel", ritEnd);   // 縦スクロールに切り替わったとき等
+  fanEl.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") ritEnd(); });
+  fanEl.addEventListener("contextmenu", (e) => e.preventDefault());   // 長押しメニューを出さない
 
   /* ---------- 3Dチルト＋ホログラム（マウス位置／端末の傾き） ---------- */
   let tiltTarget = null;

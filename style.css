@@ -426,6 +426,23 @@ button.wk:hover .wk-card { transform: translateY(-3px); }
 .trend-bar { height: 8px; background: rgba(135,206,235,.4); overflow: hidden; }
 .trend-bar > div { height: 100%; background: #D4AF6A; }
 
+/* ============ 引く儀式: なぞる・長押しで光が溜まる（2026-11-12） ============ */
+.fan { touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.fan img { pointer-events: none; -webkit-user-drag: none; }
+.fan.ready:not(.picking) .tcard.hot {
+  transform: translate(var(--x), calc(var(--y) - 18px)) rotate(var(--rot));
+  filter: drop-shadow(0 0 calc(14px + 22px * var(--charge, 0)) rgba(212,175,106, calc(.5 + .5 * var(--charge, 0)))) brightness(calc(1 + .25 * var(--charge, 0)));
+}
+.fan .tcard.hot::after {
+  content: ""; position: absolute; inset: -5px; border-radius: 14px; pointer-events: none;
+  border: 2px solid rgba(255,236,190,.9);
+  box-shadow: 0 0 calc(30px * var(--charge, 0)) rgba(212,175,106,.9), inset 0 0 calc(24px * var(--charge, 0)) rgba(255,255,255,.45);
+  opacity: var(--charge, 0);
+}
+.fan .tcard.charged::after { animation: chargedPulse .6s ease-in-out infinite; }
+@keyframes chargedPulse { 50% { box-shadow: 0 0 44px rgba(255,236,190,1), inset 0 0 30px rgba(255,255,255,.7); } }
+@media (prefers-reduced-motion: reduce) { .fan .tcard.hot::after { display: none; } }
+
 /* ---------- キーボード操作の見える目印（a11y）: マウス・タップでは出ない ---------- */
 :focus-visible { outline: 2px solid #D4AF6A; outline-offset: 2px; }
 .tcard:focus-visible, .day.drawn:focus-visible { outline-offset: 3px; }
