@@ -443,6 +443,27 @@ button.wk:hover .wk-card { transform: translateY(-3px); }
 @keyframes chargedPulse { 50% { box-shadow: 0 0 44px rgba(255,236,190,1), inset 0 0 30px rgba(255,255,255,.7); } }
 @media (prefers-reduced-motion: reduce) { .fan .tcard.hot::after { display: none; } }
 
+/* ============ 入口の生きているKV（2026-11-12） ============ */
+#kv-media img { animation: kvBreathe 24s ease-in-out infinite alternate; transform-origin: 60% 42%; will-change: transform; }
+@keyframes kvBreathe { from { transform: scale(1.015); } to { transform: scale(1.085) translate(-1%, -.8%); } }
+/* 灯りの位置は kv.webp に合わせてある（左の蝋燭＝17% 58%、光る札＝37% 74%）。KVを差し替えたらここも直す */
+.kv-glow {
+  position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+  background:
+    radial-gradient(ellipse 22% 30% at 17% 58%, rgba(255,196,120,.38), transparent 70%),
+    radial-gradient(ellipse 30% 26% at 37% 74%, rgba(140,170,255,.30), transparent 70%);
+  animation: kvFlicker 4.6s ease-in-out infinite;
+}
+@keyframes kvFlicker { 0%, 100% { opacity: .55; } 18% { opacity: .95; } 31% { opacity: .7; } 47% { opacity: 1; } 63% { opacity: .6; } 80% { opacity: .9; } }
+.kv-motes { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.kv-motes span {
+  position: absolute; left: var(--l); bottom: -8px; width: var(--s); height: var(--s); border-radius: 9999px;
+  background: radial-gradient(circle, #fff 0, rgba(212,175,106,.9) 45%, transparent 72%);
+  opacity: 0; animation: mote var(--t) linear var(--dl) infinite;
+}
+@keyframes mote { 0% { transform: translate(0, 0); opacity: 0; } 12% { opacity: var(--o); } 78% { opacity: var(--o); } 100% { transform: translate(var(--dx), calc(-1 * var(--h, 300px) - 12px)); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #kv-media img, .kv-glow { animation: none !important; } .kv-glow { opacity: .7; } }
+
 /* ---------- キーボード操作の見える目印（a11y）: マウス・タップでは出ない ---------- */
 :focus-visible { outline: 2px solid #D4AF6A; outline-offset: 2px; }
 .tcard:focus-visible, .day.drawn:focus-visible { outline-offset: 3px; }

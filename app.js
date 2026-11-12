@@ -397,6 +397,14 @@
       v.src = KV_VIDEO;
     }
   })();
+  // 生きているKV: 光の粒を漂わせる（絵の呼吸と灯りのゆらぎは CSS の kvBreathe / kvFlicker）
+  function fitMotes() { const box = $("#kv-motes"); if (box && box.clientHeight) box.style.setProperty("--h", box.clientHeight + "px"); }
+  (function mountMotes() {
+    const box = $("#kv-motes");
+    if (!box || reduceMotion) return;
+    box.innerHTML = Array.from({ length: 18 }, () => `<span style="--l:${(Math.random() * 100).toFixed(1)}%;--s:${(1.5 + Math.random() * 3).toFixed(1)}px;--t:${(9 + Math.random() * 10).toFixed(1)}s;--dl:-${(Math.random() * 19).toFixed(1)}s;--dx:${(Math.random() * 60 - 30).toFixed(0)}px;--o:${(.35 + Math.random() * .5).toFixed(2)}"></span>`).join("");
+    fitMotes(); addEventListener("resize", fitMotes);
+  })();
 
   /* ---------- 画面切替（hash ルーティング） ---------- */
   const screens = ["entry", "draw", "result", "dex"];
@@ -454,6 +462,7 @@
     }
     mini.classList.toggle("hidden", !todays);
     renderA2hs();
+    requestAnimationFrame(fitMotes);
   }
 
   /* ---------- ホーム画面に追加（PWA） ---------- */
