@@ -407,6 +407,25 @@ body { background: #060913; }
 @keyframes markPop { 0% { transform: scale(.4); background: #D4AF6A; color: #060913; } 55% { transform: scale(1.4); background: #D4AF6A; color: #060913; } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .dex-new, .dex-cell.revealed .tcard, .dex-cell .mark.pop { animation: none !important; } }
 
+/* ============ 一週間の流れ／あなたの傾向（2026-11-12） ============ */
+.week { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .4rem; max-width: 30rem; margin-inline: auto; }
+.week::before { content: ""; position: absolute; left: 7%; right: 7%; top: calc(50% - .7rem); border-top: 1px dashed rgba(212,175,106,.35); }
+.wk { position: relative; display: flex; flex-direction: column; align-items: center; gap: .35rem; -webkit-tap-highlight-color: transparent; }
+.wk-card { position: relative; width: 100%; max-width: 3.4rem; aspect-ratio: 9 / 16; border-radius: 4px; overflow: hidden; border: 1px solid rgba(212,175,106,.6); background: #111A3A; box-shadow: 0 0 14px -3px var(--c, #D4AF6A); transition: transform .2s ease; }
+.wk-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wk-card.rev { border-color: rgba(135,206,235,.85); }
+.wk-card.rev img { transform: rotate(180deg); }
+.wk.empty .wk-card { border: 1px dashed rgba(255,255,255,.18); background: rgba(6,9,19,.7); box-shadow: none; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.25); }
+.wk.today .wk-card { box-shadow: 0 0 0 2px #060913, 0 0 0 3px #87CEEB, 0 0 16px -2px var(--c, #D4AF6A); }
+.wk-d { font-family: Oswald, sans-serif; font-size: 10px; letter-spacing: .08em; color: rgba(255,255,255,.5); }
+.wk.today .wk-d { color: #87CEEB; }
+button.wk:hover .wk-card { transform: translateY(-3px); }
+.trend-thumb { width: 1.6rem; aspect-ratio: 9 / 16; border-radius: 3px; overflow: hidden; border: 1px solid rgba(212,175,106,.6); background: #111A3A; flex-shrink: 0; }
+.trend-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.trend-face { width: 2rem; height: 2rem; border-radius: 9999px; object-fit: cover; object-position: top; border: 1px solid rgba(212,175,106,.6); background: #111A3A; flex-shrink: 0; }
+.trend-bar { height: 8px; background: rgba(135,206,235,.4); overflow: hidden; }
+.trend-bar > div { height: 100%; background: #D4AF6A; }
+
 /* ---------- キーボード操作の見える目印（a11y）: マウス・タップでは出ない ---------- */
 :focus-visible { outline: 2px solid #D4AF6A; outline-offset: 2px; }
 .tcard:focus-visible, .day.drawn:focus-visible { outline-offset: 3px; }

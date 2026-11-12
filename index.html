@@ -219,6 +219,13 @@
           </div>
         </section>
 
+        <!-- 一週間の流れ（直近7日の札。タップでその札の詳細） -->
+        <section class="mt-10">
+          <p class="font-tarot text-[11px] tracking-[.45em] text-gold text-center">THIS WEEK</p>
+          <p class="font-jp text-[11px] text-white/45 text-center mt-1">一週間の流れ</p>
+          <div id="week" class="week mt-4"></div>
+        </section>
+
         <div class="mt-10 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3">
           <button id="btn-image" class="clip-tag w-full sm:w-auto text-center bg-gold text-night font-jp font-bold tracking-widest px-8 py-3.5 hover:bg-white transition-colors">結果カードを保存</button>
           <button id="btn-share" type="button"
@@ -284,6 +291,13 @@
             <div class="rank-bar mt-3"><div id="rank-bar" style="width:0%"></div></div>
           </div>
         </div>
+
+        <!-- あなたの傾向（3日ぶん以上の記録から） -->
+        <section class="tile p-4 sm:p-6 mb-6">
+          <p class="font-tarot text-[11px] tracking-[.45em] text-gold">YOUR TENDENCY</p>
+          <h3 class="font-jp font-bold text-xl mt-1">あなたの傾向</h3>
+          <div id="trend" class="mt-4"></div>
+        </section>
 
         <!-- 今月の星図（引いた札が並ぶカレンダー） -->
         <section class="tile p-4 sm:p-6 mb-10">

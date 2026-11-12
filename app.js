@@ -621,6 +621,7 @@
     $("#tilt-hint").classList.toggle("hidden", reduceMotion);
     $("#tilt-btn").classList.toggle("hidden", !needsTiltPermission || reduceMotion);
     renderLuck(card, key);
+    renderWeek(key);
     if (newlyRegistered) { newlyRegistered = false; setTimeout(() => playSe("register"), 500); }
 
     // Xシェア（§6）
@@ -644,6 +645,21 @@
     };
     tick();
     countdownTimer = setInterval(tick, 15000);
+  }
+
+  /* ---------- 一週間の流れ（結果画面。直近7日の札を並べる） ---------- */
+  function renderWeek(key) {
+    const draws = load(LS.draws, {});
+    $("#week").innerHTML = Array.from({ length: 7 }, (_, i) => {
+      const k = shiftKey(key, i - 6), dr = draws[k], card = dr ? tarotData[dr.card] : null;
+      const d = new Date(k + "T00:00:00Z"), lab = `${d.getUTCMonth() + 1}/${d.getUTCDate()}`, today = k === key;
+      if (!card) return `<div class="wk empty" aria-hidden="true"><span class="wk-card">·</span><span class="wk-d">${today ? "TODAY" : lab}</span></div>`;
+      return `<button type="button" class="wk ${today ? "today" : ""}" data-id="${card.id}" data-rev="${dr.reversed ? 1 : 0}" aria-label="${lab} ${esc(card.nameJa)} ${dr.reversed ? "逆位置" : "正位置"}">
+        <span class="wk-card ${dr.reversed ? "rev" : ""}" style="--c:${(card.gemColors || ["#D4AF6A"])[0]}"><img src="${esc(thumbOf(card.image))}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0"></span>
+        <span class="wk-d">${today ? "TODAY" : lab}</span>
+      </button>`;
+    }).join("");
+    $("#week").querySelectorAll("button.wk").forEach((b) => b.addEventListener("click", () => openDexModal(b.dataset.id, b.dataset.rev === "1")));
   }
 
   /* ---------- 今日のラッキー（要石の色／今日の相棒）＋ 背景 ---------- */
@@ -1187,6 +1203,7 @@
 
     renderExtra(count >= DEX_TOTAL);
     renderStats(count);
+    renderTrend();
     calMonth = todayKey().slice(0, 7); calSel = null;
     renderCal();
     checkCelebration(count);
@@ -1301,6 +1318,30 @@
     $("#rank-bar").style.width = (next ? ((dexCount - r.min) / (next.min - r.min)) * 100 : 100) + "%";
   }
 
+  /* ---------- あなたの傾向（図鑑。よく出る札・正逆の比率・よく会う相棒） ---------- */
+  function renderTrend() {
+    const draws = Object.values(load(LS.draws, {})).filter((d) => d && tarotData[d.card]), total = draws.length, box = $("#trend");
+    if (total < 3) { box.innerHTML = `<p class="font-jp text-xs text-white/45">3日ぶんの札が集まると、傾向が見えてきます。（いま ${total} 日）</p>`; return; }
+    const cc = {}, pc = {}; let rev = 0;
+    draws.forEach((d) => { cc[d.card] = (cc[d.card] || 0) + 1; if (d.reversed) rev++; tarotData[d.card].characters.forEach((c) => { pc[c.name] = (pc[c.name] || 0) + 1; }); });
+    const top = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const up = total - rev, upPct = Math.round(up / total * 100);
+    const head = (en, ja) => `<p class="font-en text-[10px] tracking-[.3em] text-white/45">${en}</p><p class="font-jp text-xs text-white/60 mb-2">${ja}</p>`;
+    box.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+      <div>${head("MOST DRAWN", "よく出る札")}
+        ${top(cc).map(([i, n]) => { const c = tarotData[i]; return `<div class="flex items-center gap-2.5 py-1"><span class="trend-thumb"><img src="${esc(thumbOf(c.image))}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0"></span><span class="font-jp text-sm font-bold min-w-0 flex-1 truncate"><span class="font-tarot text-gold text-xs mr-1.5">${esc(c.numeral)}</span>${esc(c.nameJa)}</span><span class="font-tarot text-gold text-sm tabular-nums">×${n}</span></div>`; }).join("")}
+      </div>
+      <div>${head("UPRIGHT / REVERSED", "正逆の比率")}
+        <div class="trend-bar mt-3"><div style="width:${upPct}%"></div></div>
+        <div class="flex justify-between mt-2 font-jp text-xs"><span class="text-gold">正位置 <b class="font-tarot text-base tabular-nums">${up}</b></span><span class="text-accent">逆位置 <b class="font-tarot text-base tabular-nums">${rev}</b></span></div>
+        <p class="font-jp text-[11px] text-white/40 mt-1">これまでの ${total} 枚のうち、正位置が ${upPct}%</p>
+      </div>
+      <div>${head("FREQUENT PARTNER", "よく会う相棒")}
+        ${top(pc).map(([name, n]) => `<div class="flex items-center gap-2.5 py-1">${faceUrl(name) ? `<img class="trend-face" src="${esc(faceUrl(name))}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0">` : '<span class="trend-face"></span>'}<span class="font-jp text-sm font-bold min-w-0 flex-1 truncate">${esc(name)}</span><span class="font-tarot text-gold text-sm tabular-nums">×${n}</span></div>`).join("")}
+      </div>
+    </div>`;
+  }
+
   /* ---------- 今月の星図（引いた札が並ぶカレンダー） ---------- */
   let calMonth = todayKey().slice(0, 7), calSel = null;
   function renderCal() {
@@ -1393,11 +1434,11 @@
     }
   }
   const dexModal = $("#dex-modal");
-  function openDexModal(id) {
+  function openDexModal(id, startReversed) {
     const idx = tarotData.findIndex((c) => c.id === id);
     const dex = load(LS.dex, {});
     const hasU = Boolean(dex[id + "-u"]), hasR = Boolean(dex[id + "-r"]);
-    let reversed = !hasU;
+    let reversed = typeof startReversed === "boolean" && (startReversed ? hasR : hasU) ? startReversed : !hasU;
     const body = $("#dex-modal-body");
     const paint = () => {
       body.innerHTML = `
