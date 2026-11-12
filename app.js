@@ -409,7 +409,18 @@
   /* ---------- 画面切替（hash ルーティング） ---------- */
   const screens = ["entry", "draw", "result", "dex"];
   let countdownTimer = null;
+  // 画面遷移の斜めワイプ: 画面は即座に切り替え、上から夜色の幕＋金の帯が斜めに抜けていく
+  let wipeTimer = 0, booted = false;
+  function playWipe() {
+    if (reduceMotion) return;
+    const w = $("#wipe");
+    w.classList.remove("run"); void w.offsetWidth; w.classList.add("run");
+    clearTimeout(wipeTimer); wipeTimer = setTimeout(() => w.classList.remove("run"), 660);
+  }
   function show(name) {
+    // 初回表示と、めくった直後（draw → result。札の余韻を切らない）はワイプしない
+    if (booted && currentScreen !== name && !(currentScreen === "draw" && name === "result")) playWipe();
+    booted = true;
     screens.forEach((s) => $(`#screen-${s}`).classList.toggle("hidden", s !== name));
     $("#bg-art").classList.toggle("hidden", name !== "result");
     if (currentScreen !== name) playSe("ui");

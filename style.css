@@ -464,6 +464,16 @@ button.wk:hover .wk-card { transform: translateY(-3px); }
 @keyframes mote { 0% { transform: translate(0, 0); opacity: 0; } 12% { opacity: var(--o); } 78% { opacity: var(--o); } 100% { transform: translate(var(--dx), calc(-1 * var(--h, 300px) - 12px)); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #kv-media img, .kv-glow { animation: none !important; } .kv-glow { opacity: .7; } }
 
+/* ============ 画面遷移の斜めワイプ（2026-11-12） ============ */
+#wipe { position: fixed; inset: 0; z-index: 55; pointer-events: none; overflow: hidden; visibility: hidden; }
+#wipe.run { visibility: visible; }
+#wipe i { position: absolute; top: 0; bottom: 0; left: -30%; width: 160%; clip-path: polygon(16vw 0, 100% 0, 100% 100%, 0 100%); --off: 0vw; transform: translateX(var(--off)); }
+#wipe i:nth-child(1) { background: #87CEEB; --off: -4.2vw; }   /* 水色の細い線 */
+#wipe i:nth-child(2) { background: #D4AF6A; --off: -3.4vw; }   /* 金の帯 */
+#wipe i:nth-child(3) { background: #060913; }                  /* 夜色の幕 */
+#wipe.run i { animation: wipeOut .58s cubic-bezier(.65, 0, .25, 1) forwards; }
+@keyframes wipeOut { from { transform: translateX(var(--off)); } to { transform: translateX(calc(106% + var(--off))); } }
+
 /* ---------- キーボード操作の見える目印（a11y）: マウス・タップでは出ない ---------- */
 :focus-visible { outline: 2px solid #D4AF6A; outline-offset: 2px; }
 .tcard:focus-visible, .day.drawn:focus-visible { outline-offset: 3px; }
