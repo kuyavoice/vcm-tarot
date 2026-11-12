@@ -474,6 +474,12 @@ button.wk:hover .wk-card { transform: translateY(-3px); }
 #wipe.run i { animation: wipeOut .58s cubic-bezier(.65, 0, .25, 1) forwards; }
 @keyframes wipeOut { from { transform: translateX(var(--off)); } to { transform: translateX(calc(106% + var(--off))); } }
 
+/* ============ 誕生日の入口（2026-11-12） ============ */
+#greeting.bday { border-color: #D4AF6A; animation: bdayGlow 3.2s ease-in-out infinite; }
+@keyframes bdayGlow { 0%, 100% { box-shadow: 0 0 0 1px rgba(212,175,106,.35), 0 0 22px -8px rgba(212,175,106,.7); } 50% { box-shadow: 0 0 0 1px rgba(212,175,106,.7), 0 0 34px -4px rgba(212,175,106,.95); } }
+.bday-face { width: 3rem; height: 3rem; border-radius: 9999px; object-fit: cover; object-position: top; border: 2px solid #D4AF6A; background: #111A3A; box-shadow: 0 0 18px -2px rgba(212,175,106,.8); }
+@media (prefers-reduced-motion: reduce) { #greeting.bday { animation: none !important; box-shadow: 0 0 0 1px rgba(212,175,106,.6), 0 0 26px -6px rgba(212,175,106,.85); } }
+
 /* ---------- キーボード操作の見える目印（a11y）: マウス・タップでは出ない ---------- */
 :focus-visible { outline: 2px solid #D4AF6A; outline-offset: 2px; }
 .tcard:focus-visible, .day.drawn:focus-visible { outline-offset: 3px; }

@@ -453,7 +453,25 @@
     const todays = hasDrawnToday() ? drawFor(todayKey()) : null;
     const navName = todays?.navigator;
     const nav = navName ? navigators.find((n) => n.name === navName) : null;
-    $("#greeting").textContent = nav?.greeting || SITE.greeting;
+    // 挨拶の優先順: 代理案内役 → 誕生日 → （引いたことがある人だけ）時間帯 → 基本の挨拶
+    const bday = birthdays[todayKey().slice(5)];
+    const isBday = Boolean(bday && (bday.name || bday.greeting)) && !nav;
+    const firstVisit = Object.keys(load(LS.draws, {})).length === 0;
+    const bdayText = isBday ? (bday.greeting || `……今日は、${bday.name}の誕生日です。\n一緒に、お祝いしていきませんか。`) : "";
+    $("#greeting").textContent = nav?.greeting || bdayText || (firstVisit ? SITE.greeting : timeGreeting(Boolean(todays)));
+    $("#greeting").classList.toggle("bday", isBday);
+    $("#bday-tag").classList.toggle("hidden", !isBday);
+    const bface = $("#bday-face"), bsrc = isBday && bday.name ? faceUrl(bday.name) : "";
+    bface.classList.toggle("hidden", !bsrc);
+    if (bsrc && bface.getAttribute("src") !== bsrc) bface.src = bsrc;
+    if (isBday && !sessionStorage.getItem("vcm-tarot:bday")) {   // 祝いの粒子は1セッションに一度（オープニング中は次の機会に）
+      setTimeout(() => {
+        if (currentScreen !== "entry" || !$("#opening").classList.contains("hidden")) return;
+        const r = $("#greeting").getBoundingClientRect();
+        burst(r.left + r.width / 2, r.top + r.height / 2, 90, 1.5);
+        try { sessionStorage.setItem("vcm-tarot:bday", "1"); } catch {}
+      }, 700);
+    }
     $("#navigator-tag").textContent = nav?.name || "宵月 空夜";
     $("#btn-draw").textContent = todays ? "今日の一枚を見る" : "今日の一枚を引く";
     $("#btn-draw").setAttribute("href", todays ? "#result" : "#draw");
@@ -474,6 +492,15 @@
     mini.classList.toggle("hidden", !todays);
     renderA2hs();
     requestAnimationFrame(fitMotes);
+  }
+
+  // 時間帯の挨拶（端末の時刻。文面は tarot-data.js の timeGreetings）
+  function timeGreeting(drawn) {
+    const g = typeof timeGreetings !== "undefined" ? timeGreetings : {};
+    if (drawn && g.drawn) return g.drawn;
+    const h = new Date().getHours();
+    const slot = h < 2 ? "night" : h < 5 ? "late" : h < 10 ? "morning" : h < 17 ? "day" : h < 22 ? "evening" : "night";
+    return g[slot] || SITE.greeting;
   }
 
   /* ---------- ホーム画面に追加（PWA） ---------- */

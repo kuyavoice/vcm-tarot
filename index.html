@@ -118,6 +118,9 @@
           <div class="greeting relative mt-2 w-full max-w-xl">
             <p id="greeting" class="font-jp text-sm sm:text-base leading-relaxed text-white/85 whitespace-pre-line text-left px-5 py-4 border border-gold/40 bg-midnight/70 backdrop-blur-sm"></p>
             <span class="absolute -top-3 left-4 clip-tag bg-gold text-night font-jp font-bold text-[11px] px-2.5 py-0.5 tracking-wider" id="navigator-tag">宵月 空夜</span>
+            <!-- 誕生日の日だけ（tarot-data.js の birthdays に name か greeting があるとき） -->
+            <span id="bday-tag" class="hidden absolute -top-3 right-[4.4rem] clip-tag bg-accent text-night font-en font-bold text-[11px] pl-2.5 pr-4 py-0.5 tracking-wider">HAPPY BIRTHDAY</span>
+            <img id="bday-face" class="hidden bday-face absolute -top-6 right-4" alt="" decoding="async" onerror="this.classList.add('hidden')">
           </div>
 
           <!-- 引いた済みの日だけ: 今日の札のミニ表示 -->
