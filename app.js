@@ -12,6 +12,7 @@
     draws: "vcm-tarot:draws",
     dex:   "vcm-tarot:dex",
     extra: "vcm-tarot:extra",   // EXTRA開放演出を見たか
+    dexSeen: "vcm-tarot:dexSeen", // 図鑑で解放演出を見せ終えた枠（"11-u" などの配列）
     bgm:   "vcm-tarot:bgm",     // ミュート状態
   };
   const CARD_COUNT = tarotData.length;      // 22
@@ -1153,26 +1154,36 @@
     $("#dex-count").textContent = count;
     $("#dex-bar").style.width = (count / DEX_TOTAL * 100) + "%";
 
+    // 解放演出: 前回図鑑を開いたあとに登録された枠（fresh）は、マスが画面に入ったときにめくれる
+    const dexKeys = Object.keys(dex).filter((k) => /^\d\d-[ur]$/.test(k));
+    let seen = load(LS.dexSeen, null);
+    if (!Array.isArray(seen)) { seen = dexKeys; save(LS.dexSeen, seen); }   // 初回は現状を記録するだけ
+    const fresh = dexKeys.filter((k) => !seen.includes(k));
+
     const grid = $("#dex-grid");
     grid.innerHTML = tarotData.map((card) => {
       const u = dex[card.id + "-u"], r = dex[card.id + "-r"];
       const known = Boolean(u || r);
+      const newU = fresh.includes(card.id + "-u"), newR = fresh.includes(card.id + "-r"), isFresh = newU || newR;
+      const wasKnown = seen.includes(card.id + "-u") || seen.includes(card.id + "-r");   // 札そのものは前から見えていた
+      const hide = isFresh && !wasKnown;   // 初登場の札は、めくれるまで裏のまま
       return `
-        <button class="dex-cell ${known ? "" : "locked"} text-left group" data-id="${card.id}" ${known ? "" : "disabled"} aria-label="${known ? card.nameJa : "未登録"}">
-          <div class="relative">${cardMarkup(card, { faceUp: known, thumb: true })}</div>
+        <button class="dex-cell ${known ? "" : "locked"} ${isFresh ? "fresh" : ""} text-left group" data-id="${card.id}" ${isFresh ? `data-fresh="${[newU ? card.id + "-u" : "", newR ? card.id + "-r" : ""].filter(Boolean).join(",")}"` : ""} ${known ? "" : "disabled"} aria-label="${known ? card.nameJa : "未登録"}">
+          <div class="relative">${cardMarkup(card, { faceUp: known && !hide, thumb: true })}${isFresh ? '<span class="new-badge" aria-hidden="true">NEW</span>' : ""}</div>
           <div class="mt-2 flex items-center justify-between gap-1">
             <div class="min-w-0">
               <p class="font-tarot text-[10px] text-gold/80 tracking-widest leading-none">${esc(card.numeral)}</p>
-              <p class="font-jp text-xs font-bold truncate ${known ? "" : "text-white/40"}">${known ? esc(card.nameJa) : "？？？"}</p>
+              <p class="dex-name font-jp text-xs font-bold truncate ${known && !hide ? "" : "text-white/40"}" data-name="${esc(card.nameJa)}">${known && !hide ? esc(card.nameJa) : "？？？"}</p>
             </div>
             <div class="flex gap-1 shrink-0">
-              <span class="mark ${u ? "" : "off"}" title="正位置">正</span>
-              <span class="mark ${r ? "" : "off"}" title="逆位置">逆</span>
+              <span class="mark ${u && !newU ? "" : "off"}" data-side="u" title="正位置">正</span>
+              <span class="mark ${r && !newR ? "" : "off"}" data-side="r" title="逆位置">逆</span>
             </div>
           </div>
         </button>`;
     }).join("");
     grid.querySelectorAll(".dex-cell:not(.locked)").forEach((btn) => btn.addEventListener("click", () => openDexModal(btn.dataset.id)));
+    armDexReveal(fresh);
 
     renderExtra(count >= DEX_TOTAL);
     renderStats(count);
@@ -1180,6 +1191,52 @@
     renderCal();
     checkCelebration(count);
   }
+
+  /* ---------- 図鑑の解放演出（新しく登録された枠が、画面に入ったときに光ってめくれる） ---------- */
+  let dexIO = null;
+  const dexVisible = new Set();
+  function armDexReveal(fresh) {
+    dexIO?.disconnect(); dexIO = null; dexVisible.clear();
+    const cells = [...document.querySelectorAll("#dex-grid .dex-cell.fresh")];
+    const banner = $("#dex-new");
+    banner.classList.toggle("hidden", !cells.length);
+    if (!cells.length) return;
+    // 上の案内（タップでその札まで移動）
+    const label = (k) => { const c = tarotData.find((x) => x.id === k.slice(0, 2)); return `${c.numeral} ${c.nameJa}［${k.endsWith("-r") ? "逆位置" : "正位置"}］`; };
+    $("#dex-new-text").textContent = fresh.length === 1 ? `${label(fresh[0])} を図鑑に登録しました` : `${fresh.length}枠を図鑑に登録しました`;
+    if (!("IntersectionObserver" in window)) { cells.forEach(revealDexCell); return; }
+    dexIO = new IntersectionObserver((es) => {
+      es.forEach((e) => { if (e.isIntersecting) dexVisible.add(e.target); else dexVisible.delete(e.target); });
+      tryDexReveal();
+    }, { threshold: .6 });
+    cells.forEach((c) => dexIO.observe(c));
+  }
+  // 祝福などのモーダルが開いている間は待ち、閉じたときにもう一度呼ぶ
+  function tryDexReveal() {
+    if (currentScreen !== "dex" || openModal()) return;
+    [...dexVisible].forEach((cell, i) => { dexVisible.delete(cell); dexIO?.unobserve(cell); setTimeout(() => revealDexCell(cell), 350 + i * 450); });
+  }
+  function revealDexCell(cell) {
+    if (!cell.isConnected || cell.classList.contains("revealed")) return;
+    const keys = (cell.dataset.fresh || "").split(",").filter(Boolean);
+    const seen = load(LS.dexSeen, []); save(LS.dexSeen, [...new Set([...seen, ...keys])]);
+    cell.classList.add("revealed");
+    const tcard = $(".tcard", cell), first = !tcard.classList.contains("flipped");
+    if (first) { tcard.classList.add("flipped"); playSe("flip"); }
+    setTimeout(() => {
+      if (!cell.isConnected) return;
+      const name = $(".dex-name", cell); name.textContent = name.dataset.name; name.classList.remove("text-white/40");
+      keys.forEach((k) => { const m = $(`.mark[data-side="${k.slice(-1)}"]`, cell); m.classList.remove("off"); m.classList.add("pop"); });
+      const r = tcard.getBoundingClientRect();
+      burst(r.left + r.width / 2, r.top + r.height / 2, first ? 46 : 24, first ? 1 : .7);
+      playSe("register");
+      if (!document.querySelector("#dex-grid .dex-cell.fresh:not(.revealed)")) $("#dex-new").classList.add("hidden");
+    }, first && !reduceMotion ? 380 : 0);
+  }
+  $("#dex-new").addEventListener("click", () => {
+    const cell = document.querySelector("#dex-grid .dex-cell.fresh:not(.revealed)") || document.querySelector("#dex-grid .dex-cell.fresh");
+    cell?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+  });
 
   /* ---------- 祝福演出（称号到達・連続記録の節目・コンプリート。各一度だけ） ---------- */
   function checkCelebration(dexCount) {
@@ -1219,7 +1276,7 @@
     setTimeout(() => burst(innerWidth / 2 - 120, innerHeight / 2 - 60, 60, 2), 650);
     setTimeout(() => burst(innerWidth / 2 + 120, innerHeight / 2 - 60, 60, 2), 900);
   }
-  const closeCelebration = () => { $("#cele").classList.add("hidden"); modalClosed(); };
+  const closeCelebration = () => { $("#cele").classList.add("hidden"); modalClosed(); tryDexReveal(); };
   $("#cele-close").addEventListener("click", closeCelebration);
   $("#cele").addEventListener("click", (e) => { if (e.target === $("#cele")) closeCelebration(); });
 
@@ -1361,7 +1418,7 @@
     document.body.style.overflow = "hidden";
     modalOpened(dexModal, "#dex-modal-close");
   }
-  function closeDexModal() { dexModal.classList.add("hidden"); document.body.style.overflow = ""; modalClosed(); }
+  function closeDexModal() { dexModal.classList.add("hidden"); document.body.style.overflow = ""; modalClosed(); tryDexReveal(); }
   $("#dex-modal-close").addEventListener("click", closeDexModal);
   dexModal.addEventListener("click", (e) => { if (e.target === dexModal || e.target === dexModal.firstElementChild) closeDexModal(); });
   document.addEventListener("keydown", (e) => {

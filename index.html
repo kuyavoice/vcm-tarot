@@ -251,6 +251,12 @@
         <div class="h-1 w-full bg-white/10 mb-8 overflow-hidden">
           <div id="dex-bar" class="h-full bg-gold transition-[width] duration-700" style="width:0%"></div>
         </div>
+        <!-- 新しく登録された枠があるときだけ出る案内（タップでその札へ） -->
+        <button id="dex-new" type="button" class="hidden dex-new w-full -mt-3 mb-6 px-4 py-2.5 flex items-center gap-3 text-left">
+          <span class="clip-tag bg-gold text-night font-en font-bold text-[10px] px-2 py-0.5 tracking-widest shrink-0">NEW</span>
+          <span id="dex-new-text" class="font-jp text-xs sm:text-sm text-white/85 min-w-0 flex-1"></span>
+          <span class="font-en text-[10px] tracking-widest text-gold shrink-0">VIEW ›</span>
+        </button>
 
         <!-- 連続日数 ＋ 称号 -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
