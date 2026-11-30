@@ -509,6 +509,15 @@ button.wk:hover .wk-card { transform: translateY(-3px); }
 #fx { z-index: 85; }
 @media (prefers-reduced-motion: reduce) { .cele-emblem, .cele-emblem::before { animation: none !important; } }
 
+/* ============ EXTRA の予告マス（2026-12-01） ============ */
+.dex-cell.extra.sealed .tcard { filter: brightness(.38) saturate(.5); }
+.dex-cell.extra.open .tcard { filter: drop-shadow(0 0 14px rgba(212,175,106,.6)); }
+.extra-veil { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; pointer-events: none; border-radius: 10px; border: 1px dashed rgba(212,175,106,.55); }
+.extra-veil .ex-tag { font-family: Cinzel, Oswald, serif; font-size: 10px; letter-spacing: .35em; margin-right: -.35em; color: #D4AF6A; }
+.extra-veil .ex-q { font-family: Cinzel, Oswald, serif; font-weight: 700; font-size: clamp(22px, 6vw, 34px); line-height: 1.1; color: #D4AF6A; text-shadow: 0 0 18px rgba(212,175,106,.8); animation: pulse 2.4s ease-in-out infinite; }
+.extra-veil .ex-left { font-size: 10px; color: rgba(255,255,255,.78); }
+@media (prefers-reduced-motion: reduce) { .extra-veil .ex-q { animation: none !important; } }
+
 /* ---------- キーボード操作の見える目印（a11y）: マウス・タップでは出ない ---------- */
 :focus-visible { outline: 2px solid #D4AF6A; outline-offset: 2px; }
 .tcard:focus-visible, .day.drawn:focus-visible { outline-offset: 3px; }

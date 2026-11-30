@@ -1308,6 +1308,25 @@
         </button>`;
     }).join("");
     grid.querySelectorAll(".dex-cell:not(.locked)").forEach((btn) => btn.addEventListener("click", () => openDexModal(btn.dataset.id)));
+    // EXTRA の予告マス（23枚目）。全44枠まで「あと◯枠」を見せ、開放後はルナの札になる
+    const exLeft = DEX_TOTAL - count, exSeen = exLeft <= 0 && load(LS.extra, false);
+    const exCard = { numeral: "EX", nameEn: extraCard.nameEn, nameJa: extraCard.nameJa, image: extraCard.image, characters: [] };
+    grid.insertAdjacentHTML("beforeend", `
+      <button type="button" class="dex-cell extra ${exLeft > 0 ? "sealed" : "open"} text-left group" aria-label="${exLeft > 0 ? `エクストラ。あと${exLeft}枠で開放` : "エクストラ " + esc(extraCard.nameJa)}">
+        <div class="relative">${cardMarkup(exCard, { faceUp: exSeen, thumb: true })}
+          ${exLeft > 0 ? `<span class="extra-veil" aria-hidden="true"><span class="ex-tag">EXTRA</span><span class="ex-q">?</span><span class="ex-left">あと ${exLeft} 枠</span></span>` : ""}
+        </div>
+        <div class="mt-2 flex items-center justify-between gap-1">
+          <div class="min-w-0">
+            <p class="font-tarot text-[10px] text-gold/80 tracking-widest leading-none">EX</p>
+            <p class="font-jp text-xs font-bold truncate ${exLeft > 0 ? "text-white/40" : ""}">${exLeft > 0 ? "？？？" : esc(extraCard.nameJa)}</p>
+          </div>
+        </div>
+      </button>`);
+    $(".dex-cell.extra", grid).addEventListener("click", () => {
+      if (exLeft > 0) toast(`44枠すべてを登録すると、最後の一枚が開きます。（あと ${exLeft} 枠）`, 4500);
+      else $("#dex-extra").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+    });
     armDexReveal(fresh);
 
     renderExtra(count >= DEX_TOTAL);
