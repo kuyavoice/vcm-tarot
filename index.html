@@ -289,7 +289,8 @@
           </div>
           <div class="tile p-4">
             <div class="flex items-center justify-between gap-3">
-              <div class="min-w-0">
+              <div id="rank-emblem" class="rank-emblem shrink-0" aria-hidden="true"></div>
+              <div class="min-w-0 flex-1">
                 <p class="font-en text-[10px] tracking-[.3em] text-white/45">TITLE</p>
                 <p class="font-jp font-bold text-lg leading-snug"><span id="rank-name"></span></p>
                 <p id="rank-en" class="font-tarot text-gold text-[10px] tracking-[.3em]"></p>
@@ -394,6 +395,7 @@
   <div id="cele" class="hidden" role="dialog" aria-modal="true" aria-labelledby="cele-rank" tabindex="-1">
     <div class="cele-box">
       <div class="cele-ring"></div>
+      <div id="cele-emblem" class="cele-emblem" aria-hidden="true"></div>
       <p id="cele-label" class="font-en text-[10px] tracking-[.45em] text-accent -mr-[.45em]"></p>
       <p id="cele-rank" class="cele-rank mt-2"></p>
       <p id="cele-sub" class="font-tarot text-xs tracking-[.3em] text-gold/80 mt-1"></p>

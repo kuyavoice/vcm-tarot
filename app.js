@@ -1166,6 +1166,7 @@
     let rank = ranks[0]; ranks.forEach((r) => { if (dexCount >= r.min) rank = r; });
     const cnt = {}; let top = null; Object.values(draws).forEach((dr) => { cnt[dr.card] = (cnt[dr.card] || 0) + 1; if (top === null || cnt[dr.card] > cnt[top]) top = dr.card; });
     const most = tarotData[top];
+    const emb = await loadImg(svgDataUrl(rankEmblemSvg(ranks.indexOf(rank))));
 
     try { await Promise.all([document.fonts.load("700 60px Cinzel"), document.fonts.load("900 40px 'Noto Sans JP'"), document.fonts.load("600 30px Oswald")]); } catch {}
     const W = 1200, H = 1200, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
@@ -1215,7 +1216,11 @@
       g.textAlign = "left"; g.fillStyle = "rgba(255,255,255,.5)"; g.font = "500 14px Oswald"; g.fillText(lab.split("").join(" "), x, sy - 18);
       const num = /^\d+$/.test(val);
       if (num) { g.fillStyle = "#D4AF6A"; g.font = "700 46px Cinzel"; g.fillText(val, x, sy + 30); const w = g.measureText(val).width; g.fillStyle = "rgba(255,255,255,.7)"; g.font = "500 18px 'Noto Sans JP'"; g.fillText(unit, x + w + 8, sy + 28); }
-      else { g.fillStyle = "#fff"; for (let sz = 28; sz >= 16; sz -= 2) { g.font = `700 ${sz}px 'Noto Sans JP'`; if (g.measureText(val).width <= maxW) break; } g.fillText(val, x, sy + 24); }
+      else {
+        const ox = lab === "TITLE" && emb ? 56 : 0;   // 称号は紋章つき
+        if (ox) g.drawImage(emb, x, sy - 16, 48, 48);
+        g.fillStyle = "#fff"; for (let sz = 28; sz >= 16; sz -= 2) { g.font = `700 ${sz}px 'Noto Sans JP'`; if (g.measureText(val).width <= maxW - ox) break; } g.fillText(val, x + ox, sy + 24);
+      }
     });
     g.textAlign = "left"; g.fillStyle = "#87CEEB"; g.font = "600 17px Oswald"; g.fillText("VOICE CONNECT MEMORIAL", L, H - 52);
     g.textAlign = "right"; g.fillStyle = "rgba(255,255,255,.45)"; g.font = "400 15px 'Noto Sans JP'"; g.fillText(`${SITE.hashtags.join("  ")}   ${SITE.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}`, R, H - 52);
@@ -1373,14 +1378,14 @@
     if (ri > (seen.rank ?? 0)) {
       const r = ranks[ri];
       show = ri === ranks.length - 1
-        ? { label: "ALL 44 COLLECTED", rank: r.ja, sub: r.en, msg: celebrations.rank[ri] || "" }
-        : { label: "NEW TITLE", rank: r.ja, sub: r.en, msg: celebrations.rank[ri] || "" };
+        ? { label: "ALL 44 COLLECTED", rank: r.ja, sub: r.en, msg: celebrations.rank[ri] || "", level: ri }
+        : { label: "NEW TITLE", rank: r.ja, sub: r.en, msg: celebrations.rank[ri] || "", level: ri };
       seen.rank = ri;
     } else {
       const m = milestones.filter((m) => streak >= m && !(seen.streaks || []).includes(m)).pop();
       if (m) {
         const c = celebrations.streak[m];
-        show = { label: `${m} DAYS IN A ROW`, rank: `連続 ${m} 日`, sub: c.en, msg: c.msg };
+        show = { label: `${m} DAYS IN A ROW`, rank: `連続 ${m} 日`, sub: c.en, msg: c.msg, level: Math.min(4, milestones.indexOf(m) + 1) };
         seen.streaks = [...(seen.streaks || []), m];
       }
     }
@@ -1390,6 +1395,7 @@
   }
   function openCelebration(c) {
     $("#cele-label").textContent = c.label; $("#cele-rank").textContent = c.rank; $("#cele-sub").textContent = c.sub; $("#cele-msg").textContent = c.msg;
+    $("#cele-emblem").innerHTML = rankEmblemSvg(c.level ?? 0);
     $("#cele").classList.remove("hidden"); playSe("celebrate");
     modalOpened($("#cele"), "#cele-close");
     const box = $(".cele-box"); box.style.animation = "none"; void box.offsetWidth; box.style.animation = "";
@@ -1400,6 +1406,30 @@
   const closeCelebration = () => { $("#cele").classList.add("hidden"); modalClosed(); tryDexReveal(); };
   $("#cele-close").addEventListener("click", closeCelebration);
   $("#cele").addEventListener("click", (e) => { if (e.target === $("#cele")) closeCelebration(); });
+
+  /* ---------- 称号の紋章（段階が上がるほど星の角・輪・星座の点が増える。SVG を文字列で返す） ---------- */
+  let emblemUid = 0;
+  const svgDataUrl = (svg) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  const rankIndexOf = (dexCount) => { let ri = 0; ranks.forEach((r, i) => { if (dexCount >= r.min) ri = i; }); return ri; };
+  function rankEmblemSvg(level) {
+    const L = Math.max(0, Math.min(4, level | 0)), id = "em" + (++emblemUid);
+    const n = [4, 4, 8, 8, 12][L], R = [15, 21, 25, 29, 33][L], r = R * [.34, .36, .42, .45, .5][L];
+    const star = (pts, R, r, rot) => [...Array(pts * 2)].map((_, k) => { const a = (k * Math.PI) / pts + rot, d = k % 2 ? r : R; return `${(50 + d * Math.sin(a)).toFixed(2)},${(50 - d * Math.cos(a)).toFixed(2)}`; }).join(" ");
+    const dots = [0, 1, 3, 5, 7][L], dp = [...Array(dots)].map((_, k) => { const a = (k / dots) * Math.PI * 2 - Math.PI / 2; return [50 + 40 * Math.cos(a), 50 + 40 * Math.sin(a)]; });
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" aria-hidden="true"><defs>
+      <radialGradient id="${id}g"><stop offset="0" stop-color="#fff" stop-opacity="${(.22 + L * .12).toFixed(2)}"/><stop offset=".55" stop-color="#D4AF6A" stop-opacity="${(.1 + L * .05).toFixed(2)}"/><stop offset="1" stop-color="#D4AF6A" stop-opacity="0"/></radialGradient>
+      <linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF3D0"/><stop offset=".55" stop-color="#D4AF6A"/><stop offset="1" stop-color="#9C7A3C"/></linearGradient></defs>
+      <circle cx="50" cy="50" r="48" fill="url(#${id}g)"/>
+      <circle cx="50" cy="50" r="46" fill="none" stroke="#D4AF6A" stroke-width="${L >= 3 ? 1.6 : 1}" stroke-opacity="${(.5 + L * .12).toFixed(2)}"/>`;
+    if (L >= 1) s += `<circle cx="50" cy="50" r="40" fill="none" stroke="#D4AF6A" stroke-width=".6" stroke-dasharray="1.5 3" stroke-opacity=".7"/>`;
+    if (L >= 2) s += `<g stroke="#D4AF6A" stroke-width=".7" stroke-opacity=".8">${[...Array(L >= 4 ? 24 : 12)].map((_, k, arr) => { const a = (k / arr.length) * Math.PI * 2; return `<line x1="${(50 + 43 * Math.cos(a)).toFixed(2)}" y1="${(50 + 43 * Math.sin(a)).toFixed(2)}" x2="${(50 + 46 * Math.cos(a)).toFixed(2)}" y2="${(50 + 46 * Math.sin(a)).toFixed(2)}"/>`; }).join("")}</g>`;
+    if (dots >= 2) s += `<polygon points="${dp.map((p) => p.map((v) => v.toFixed(2)).join(",")).join(" ")}" fill="none" stroke="#87CEEB" stroke-width=".5" stroke-opacity=".6"/>`;
+    s += dp.map((p) => `<circle cx="${p[0].toFixed(2)}" cy="${p[1].toFixed(2)}" r="1.9" fill="#87CEEB"/><circle cx="${p[0].toFixed(2)}" cy="${p[1].toFixed(2)}" r=".8" fill="#fff"/>`).join("");
+    if (L >= 3) s += `<polygon points="${star(n, R * 1.02, r, Math.PI / n)}" fill="#D4AF6A" fill-opacity=".38"/>`;
+    s += `<polygon points="${star(n, R, r, 0)}" fill="url(#${id}s)" stroke="#FFF3D0" stroke-width=".5" stroke-linejoin="round"/>`;
+    if (L >= 2) s += `<circle cx="50" cy="50" r="${L >= 4 ? 3.4 : 2.4}" fill="#fff" fill-opacity=".95"/>`;
+    return s + `</svg>`;
+  }
 
   /* ---------- 連続日数・称号 ---------- */
   function streakOf(draws) {
@@ -1418,6 +1448,7 @@
     let ri = 0; ranks.forEach((r, i) => { if (dexCount >= r.min) ri = i; });
     const r = ranks[ri], next = ranks[ri + 1];
     $("#rank-name").textContent = r.ja; $("#rank-en").textContent = r.en;
+    $("#rank-emblem").innerHTML = rankEmblemSvg(ri);
     $("#rank-next").textContent = next ? `次の称号「${next.ja}」まで あと ${next.min - dexCount} 枠` : "すべての星を繋いだ人";
     $("#rank-bar").style.width = (next ? ((dexCount - r.min) / (next.min - r.min)) * 100 : 100) + "%";
   }
