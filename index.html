@@ -185,9 +185,10 @@
         <!-- 今日のラッキー（要石の色＝ラッキーカラー／配役キャラ＝今日の相棒） -->
         <section class="mt-10">
           <p class="font-tarot text-[11px] tracking-[.45em] text-gold text-center">TODAY'S LUCK</p>
-          <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- PC: 1段目＝ラッキーカラー・ナンバー・時間／2段目＝相棒と、その曲（曲が無い日は相棒が横いっぱい） -->
+          <div class="mt-4 grid grid-cols-1 sm:grid-cols-4 gap-3">
             <!-- 要石の鑑定（画面に入ったら結晶化する。石の形は tarot-data.js の gemCuts） -->
-            <div id="gem-tile" class="lucky-tile p-4 flex items-center gap-4 relative overflow-hidden order-1">
+            <div id="gem-tile" class="lucky-tile p-4 flex items-center gap-4 relative overflow-hidden sm:col-span-2">
               <div id="gems" class="gems"></div>
               <div class="min-w-0 flex-1">
                 <p class="font-en text-[10px] tracking-[.3em] text-white/45">LUCKY COLOR</p>
@@ -200,17 +201,17 @@
               <span class="appr-stamp absolute top-2 right-2 font-tarot text-[9px] tracking-[.2em] px-1.5 py-0.5" aria-hidden="true">APPRAISED</span>
             </div>
             <!-- ラッキーナンバー／良い時間（端末の種＋日付で決まる） -->
-            <div class="grid grid-cols-2 gap-3 self-start order-2 sm:order-3">
-              <div class="mini-tile px-4 py-3">
+            <div class="grid grid-cols-2 gap-3 sm:contents">
+              <div class="mini-tile px-4 py-3 flex flex-col justify-center">
                 <p class="font-en text-[10px] tracking-[.3em] text-white/45">LUCKY NUMBER</p>
                 <p id="lucky-num" class="font-tarot font-bold text-gold text-3xl leading-tight tabular-nums"></p>
               </div>
-              <div class="mini-tile px-4 py-3">
+              <div class="mini-tile px-4 py-3 flex flex-col justify-center">
                 <p class="font-en text-[10px] tracking-[.3em] text-white/45">LUCKY TIME</p>
                 <p class="font-tarot font-bold text-gold text-3xl leading-tight tabular-nums"><span id="lucky-time"></span><span class="font-jp text-xs text-white/60 ml-1">時ごろ</span></p>
               </div>
             </div>
-            <div class="lucky-tile p-4 flex items-center gap-4 order-3 sm:order-2">
+            <div id="buddy-tile" class="lucky-tile p-4 flex items-center gap-4 sm:col-span-4">
               <div id="buddy-imgs" class="flex -space-x-5 shrink-0"></div>
               <div class="min-w-0 flex-1">
                 <p class="font-en text-[10px] tracking-[.3em] text-white/45">TODAY'S PARTNER</p>
@@ -219,7 +220,7 @@
               </div>
             </div>
             <!-- 相棒の一曲（曲の無い相棒の日は枠ごと非表示。曲は tarot-data.js の characterSongs） -->
-            <div id="song-tile" class="lucky-tile p-3 hidden order-4">
+            <div id="song-tile" class="lucky-tile p-3 hidden sm:col-span-2">
               <p class="font-en text-[10px] tracking-[.3em] text-white/45 px-1 flex items-center gap-2"><span class="eqm" aria-hidden="true"><i></i><i></i><i></i></span>TODAY'S SONG <span class="font-jp tracking-normal text-white/35">相棒の一曲</span></p>
               <div id="songs" class="mt-1"></div>
             </div>
@@ -440,7 +441,7 @@
   </div>
 
   <!-- 図鑑の詳細モーダル -->
-  <div id="dex-modal" class="hidden fixed inset-0 z-[90] bg-night/92 overflow-y-auto" role="dialog" aria-modal="true" aria-label="札の詳細" tabindex="-1">
+  <div id="dex-modal" class="hidden fixed inset-0 z-[90] bg-night/95 overflow-y-auto" role="dialog" aria-modal="true" aria-label="札の詳細" tabindex="-1">
     <div class="min-h-full flex items-start sm:items-center justify-center p-4 py-16">
       <div class="relative w-full max-w-3xl bg-midnight/90 border border-gold/30 p-4 sm:p-8">
         <div id="dex-modal-body"></div>

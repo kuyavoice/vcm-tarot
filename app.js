@@ -705,7 +705,8 @@
     setTilt(Math.max(-1, Math.min(1, e.gamma / 30)), Math.max(-1, Math.min(1, (e.beta - 45) / 30)));
   });
   // iOS は傾きセンサーに許可が要る（ユーザー操作の中でしか要求できない）
-  const needsTiltPermission = typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function";
+  const needsTiltPermission = typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function"
+    && window.matchMedia("(pointer: coarse)").matches;
   $("#tilt-btn").addEventListener("click", async () => {
     try { await DeviceOrientationEvent.requestPermission(); } catch { /* 拒否 */ }
     $("#tilt-btn").classList.add("hidden");
@@ -892,6 +893,8 @@
     const table = typeof characterSongs !== "undefined" ? characterSongs : {};
     const songs = card.characters.flatMap((c) => (table[c.name] || []).map((s) => ({ ...s, who: c.name })));
     $("#song-tile").classList.toggle("hidden", !songs.length);
+    $("#buddy-tile").classList.toggle("sm:col-span-2", songs.length > 0);   // 曲があれば相棒と曲を半分ずつ
+    $("#buddy-tile").classList.toggle("sm:col-span-4", songs.length === 0);
     $("#songs").innerHTML = songs.map((s, i) => {
       const vid = ytVideoId(s.url);
       return `<button type="button" class="song-row" data-i="${i}" aria-label="${esc(s.title)} を再生">
@@ -1461,7 +1464,7 @@
       const a11y = card ? ` role="button" tabindex="0" aria-label="${M}月${d}日 ${esc(card.nameJa)}${dr.reversed ? " 逆位置" : ""}"${calSel === key ? ' aria-pressed="true"' : ""}` : ' aria-hidden="true"';
       html += `<div class="day ${card ? "drawn" : future ? "future" : ""} ${key === t ? "today" : ""} ${calSel === key ? "sel" : ""}" data-key="${key}"${a11y} style="--c:${card ? (card.gemColors || ["#D4AF6A"])[0] : "#D4AF6A"}">
         <span class="n">${d}</span>
-        ${card ? `<span class="num ${dr.reversed ? "rev" : ""}">${esc(card.numeral)}</span><span class="dot"></span>` : `<span class="star">·</span>`}
+        ${card ? `<span class="num ${dr.reversed ? "rev" : ""}">${esc(card.numeral)}</span><span class="dot"></span>` : `<span class="cal-star">·</span>`}
       </div>`;
     }
     $("#cal").innerHTML = html;
