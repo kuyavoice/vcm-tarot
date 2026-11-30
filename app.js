@@ -473,7 +473,7 @@
     const moon = moonOf(todayKey());
     document.body.classList.toggle("full-moon", moon.full);   // 満月の夜は入口の灯りが少し強くなる
     const chips = [`<span class="chip moon"><span class="ico">${moonSvg(moon.age)}</span>今夜の月 <b>${moon.name}</b><span class="sub">月齢 約${Math.round(moon.age)}</span></span>`];
-    if (streak > 0) chips.push(`<a class="chip" href="#dex"><span class="ico star">✦</span>連続 <b>${streak}</b> 日</a>`);
+    if (streak > 0) chips.push(`<a class="chip" href="#dex"><span class="ico spark">✦</span>連続 <b>${streak}</b> 日</a>`);
     if (dexCount > 0) { const ri = rankIndexOf(dexCount); chips.push(`<a class="chip" href="#dex"><span class="ico">${rankEmblemSvg(ri)}</span><b>${esc(ranks[ri].ja)}</b><span class="sub">${dexCount} / ${DEX_TOTAL}</span></a>`); }
     box.innerHTML = chips.join("");
   }
@@ -857,9 +857,9 @@
       ? `<img class="buddy-img" src="${esc(faceUrl(c.name))}" data-fallback="${esc(portraitUrl(c.name))}" alt="${esc(c.name)}" loading="lazy" decoding="async" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;this.dataset.fallback='';}else{this.classList.add('ph');this.removeAttribute('src');this.textContent='?';}">`
       : `<div class="buddy-img ph">?</div>`).join("");
     // ラッキーナンバー／良い時間（端末の種＋日付。その日のうちは変わらない）
-    const lr = rng(getSeed() + "|luck|" + (key || todayKey()));
-    $("#lucky-num").textContent = 1 + Math.floor(lr() * 9);
-    $("#lucky-time").textContent = Math.floor(lr() * 24);
+    const lucky = luckyOf(key || todayKey());
+    $("#lucky-num").textContent = lucky.num;
+    $("#lucky-time").textContent = lucky.hour;
     armAppraisal(card);
     renderSongs(card);
   }
@@ -995,6 +995,73 @@
   $("#mv-close").addEventListener("click", () => closeMv());
   mvModal.addEventListener("click", (e) => { if (e.target === mvModal) closeMv(); });
 
+  /* ---------- 保存・シェア用画像の部品（宝石・顔・ラッキーナンバー。2026-12-01 に画面と同じ内容へ） ---------- */
+  // ラッキーナンバー／良い時間（端末の種＋日付。その日のうちは変わらない）。画面と画像で同じ値を使う
+  function luckyOf(key) { const r = rng(getSeed() + "|luck|" + key); return { num: 1 + Math.floor(r() * 9), hour: Math.floor(r() * 24) }; }
+  // 札の石の並び（色変わりの石は1石で2色）
+  function gemList(card) {
+    const colors = card.gemColors && card.gemColors.length ? card.gemColors : ["#D4AF6A"];
+    const cuts = (typeof gemCuts !== "undefined" && gemCuts[card.id]) || colors.map(() => ({ kind: "round" }));
+    return cuts.length === 1 && cuts[0].fx === "shift" ? [{ col: colors[0], cut: { ...cuts[0], col2: colors[1] } }] : cuts.map((c, i) => ({ col: colors[i] || colors[0], cut: c }));
+  }
+  // 画像用の静止した宝石（画面用の SVG から、動きの部品を外して単体で描けるようにする。色変わりは左右で2色）
+  function gemStillSvg(col, cut, seed) {
+    const hid = "gh" + (++gemUid);
+    return gemSvg(col, cut, seed)
+      .replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ')
+      .replace("<defs>", `<defs><clipPath id="${hid}"><rect x="50" y="0" width="50" height="100"/></clipPath>`)
+      .replace(/class="gem-outline"/g, 'fill="none" stroke="#D4AF6A" stroke-width="1.2"')
+      .replace(/<rect class="sweep"[^>]*\/>/, "")
+      .replace(/<path class="spark"[^>]*\/>/, "")
+      .replace('<g class="shift">', `<g clip-path="url(#${hid})">`);
+  }
+  const gemImages = (card) => Promise.all(gemList(card).map((x, i) => loadImg(svgDataUrl(gemStillSvg(x.col, x.cut, (parseInt(card.id, 10) || 0) + i * 13 + 1)))));
+  const faceImages = (card) => Promise.all(card.characters.map((c) => loadImg(faceUrl(c.name))));
+  // 宝石を左から少し重ねて描く。戻り値は使った幅
+  function drawGems(g, imgs, list, x, cy, size) {
+    const step = size * .72;
+    imgs.forEach((im, i) => {
+      const gx = x + i * step, col = list[i].col;
+      g.save(); g.shadowColor = col; g.shadowBlur = size * .3;
+      if (im) g.drawImage(im, gx, cy - size / 2, size, size);
+      else { g.fillStyle = col; g.beginPath(); g.arc(gx + size / 2, cy, size * .44, 0, 7); g.fill(); }
+      g.restore();
+    });
+    return size + (imgs.length - 1) * step;
+  }
+  // 相棒の顔を丸く、少し重ねて描く（全員ぶん）。戻り値は使った幅
+  function drawFaces(g, imgs, x, cy, r) {
+    const step = r * 1.45;
+    imgs.forEach((im, i) => {
+      const fx = x + r + i * step;
+      g.fillStyle = "#111A3A"; g.beginPath(); g.arc(fx, cy, r, 0, 7); g.fill();
+      if (im) { try { g.save(); g.beginPath(); g.arc(fx, cy, r, 0, 7); g.clip(); g.drawImage(im, fx - r, cy - r, r * 2, r * 2); g.restore(); } catch { g.restore(); } }
+      g.strokeStyle = "#D4AF6A"; g.lineWidth = Math.max(2, r * .06); g.beginPath(); g.arc(fx, cy, r, 0, 7); g.stroke();
+    });
+    return r * 2 + (imgs.length - 1) * step;
+  }
+  function fitText(g, text, x, y, maxW, size, min = 13) { for (let sz = size; sz >= min; sz -= 1) { g.font = `700 ${sz}px 'Noto Sans JP'`; if (g.measureText(text).width <= maxW) break; } g.fillText(text, x, y); }
+  // 小さな見出し＋本文。1行では小さくなりすぎる「◯◯（△△）」は、かっこの中を2行目に回す。k=行間の倍率（縦長 1、横長 .75）
+  function drawLabeled(g, label, text, x, cy, maxW, size, k) {
+    const m = text.match(/^(.+?)（(.+)）$/);
+    g.font = `700 ${size}px 'Noto Sans JP'`;
+    const two = Boolean(m) && g.measureText(text).width > maxW * 1.25;
+    g.textAlign = "left"; g.fillStyle = "rgba(255,255,255,.55)"; g.font = `500 ${Math.round(12 * k + 6)}px Oswald`; g.fillText(label, x, cy - (two ? 22 : 12) * k);
+    g.fillStyle = "#fff";
+    if (!two) { fitText(g, text, x, cy + 24 * k, maxW, size, 13); return; }
+    fitText(g, m[1], x, cy + 9 * k, maxW, Math.round(size * .9), 13);
+    g.fillStyle = "rgba(255,255,255,.82)"; fitText(g, m[2], x, cy + 37 * k, maxW, Math.round(size * .74), 11);
+  }
+  // 「LUCKY NUMBER 6」「LUCKY TIME 20 時ごろ」の2列
+  function drawLuckyNums(g, lucky, x, cy, s) {   // s=倍率（縦長 1、横長 .72）
+    [["LUCKY NUMBER", String(lucky.num), ""], ["LUCKY TIME", String(lucky.hour), "時ごろ"]].forEach(([lab, val, unit], i) => {
+      const cx = x + i * 128 * s;
+      g.textAlign = "left"; g.fillStyle = "rgba(255,255,255,.55)"; g.font = `500 ${Math.round(15 * s + 2)}px Oswald`; g.fillText(lab, cx, cy - 14 * s);
+      g.fillStyle = "#D4AF6A"; g.font = `700 ${Math.round(42 * s)}px Cinzel`; g.fillText(val, cx, cy + 30 * s);
+      if (unit) { const w = g.measureText(val).width; g.fillStyle = "rgba(255,255,255,.7)"; g.font = `500 ${Math.round(16 * s + 2)}px 'Noto Sans JP'`; g.fillText(unit, cx + w + 6 * s, cy + 28 * s); }
+    });
+  }
+
   /* ---------- 結果カード画像（1080×1920・保存／共有用） ---------- */
   const loadImg = (src, cors) => new Promise((res) => {
     if (!src) return res(null);
@@ -1039,33 +1106,26 @@
     if (reversed) { g.strokeStyle = "#87CEEB"; g.lineWidth = 1.5; g.stroke(); }
     g.fillStyle = reversed ? "#87CEEB" : "#060913"; g.fillText(bl, W / 2 - 6, y + 193);
     g.fillStyle = "#D4AF6A"; g.font = "500 30px 'Noto Sans JP'"; g.fillText((side.keywords || []).map((k) => `「${k}」`).join("  "), W / 2, y + 270);
-    const ly = y + 330, sx = W / 2 - 300, px = W / 2 + 230, pr = 90;
-    colors.forEach((col, i) => { g.fillStyle = col; g.beginPath(); g.arc(sx + i * 46, ly, 26, 0, 7); g.fill(); g.strokeStyle = "#060913"; g.lineWidth = 3; g.stroke(); });
-    const fit = (text, x, yy, maxW, size) => { for (let sz = size; sz >= 18; sz -= 2) { g.font = `700 ${sz}px 'Noto Sans JP'`; if (g.measureText(text).width <= maxW) break; } g.fillText(text, x, yy); };
-    const tx = sx + 50 + (colors.length - 1) * 46;
-    g.textAlign = "left"; g.fillStyle = "rgba(255,255,255,.55)"; g.font = "500 20px Oswald"; g.fillText("LUCKY COLOR", tx, ly - 14);
-    g.fillStyle = "#fff"; fit(card.gem, tx, ly + 22, (px - pr) - 24 - tx, 30);
-    g.fillStyle = "rgba(255,255,255,.55)"; g.font = "500 20px Oswald"; g.fillText("TODAY'S PARTNER", sx, ly + 90);
-    g.fillStyle = "#fff"; fit(partnerLabel(card), sx, ly + 126, (px - pr) - 24 - sx, 30);
-    // 相棒の顔（faces/ の顔アップ。無ければポータルの立ち絵を CORS で）
-    const face = await loadImg(faceUrl(card.characters[0].name));
-    const por = face || await loadImg(portraitUrl(card.characters[0].name), true);
-    if (por) {
-      try {
-        g.fillStyle = "#111A3A"; g.beginPath(); g.arc(px, ly + 60, pr, 0, 7); g.fill();
-        g.save(); g.beginPath(); g.arc(px, ly + 60, pr, 0, 7); g.clip();
-        if (face) {
-          g.drawImage(por, px - pr, ly + 60 - pr, pr * 2, pr * 2);
-        } else {
-          const s = Math.max(pr * 2 / por.width, pr * 2 / por.height) * 1.6;
-          g.drawImage(por, px - por.width * s / 2, ly - 40, por.width * s, por.height * s);
-        }
-        g.restore();
-        g.strokeStyle = "#D4AF6A"; g.lineWidth = 3; g.beginPath(); g.arc(px, ly + 60, pr, 0, 7); g.stroke();
-      } catch { /* 描けないときは顔なし */ }
-    }
-    g.textAlign = "center"; g.fillStyle = "#87CEEB"; g.font = "600 26px Oswald"; g.fillText("VOICE CONNECT MEMORIAL", W / 2, H - 120);
-    g.fillStyle = "rgba(255,255,255,.5)"; g.font = "400 22px 'Noto Sans JP'"; g.fillText(`${SITE.hashtags.join("  ")}   ${SITE.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}`, W / 2, H - 80);
+    // ラッキー（宝石・ナンバー・時間）と相棒（全員の顔）。画面の TODAY'S LUCK と同じ内容
+    const [gImgs, fImgs] = await Promise.all([gemImages(card), faceImages(card)]);
+    const gl = gemList(card), lucky = luckyOf(dateKey);
+    const tx0 = 84, tw = W - 168, th = 104, ty = y + 300;
+    const tile = (yy) => { g.fillStyle = "rgba(11,16,38,.6)"; g.fillRect(tx0, yy, tw, th); g.strokeStyle = "rgba(212,175,106,.4)"; g.lineWidth = 1.5; g.strokeRect(tx0, yy, tw, th); };
+    g.textAlign = "left";
+    // 1段目: ラッキーカラー ＋ ナンバー／時間
+    tile(ty);
+    const cyA = ty + th / 2, numX = tx0 + tw - 262;
+    const gw = drawGems(g, gImgs, gl, tx0 + 20, cyA, gl.length >= 3 ? 62 : 76), gx = tx0 + 20 + gw + 18;
+    drawLabeled(g, "LUCKY COLOR", card.gem, gx, cyA, numX - 22 - gx, 28, 1);
+    g.strokeStyle = "rgba(212,175,106,.3)"; g.lineWidth = 1; g.beginPath(); g.moveTo(numX - 12, ty + 18); g.lineTo(numX - 12, ty + th - 18); g.stroke();
+    drawLuckyNums(g, lucky, numX + 8, cyA, 1);
+    // 2段目: 今日の相棒（全員）
+    const ty2 = ty + th + 12, cyB = ty2 + th / 2;
+    tile(ty2);
+    const fw = drawFaces(g, fImgs, tx0 + 20, cyB, 38), fx = tx0 + 20 + fw + 18;
+    drawLabeled(g, "TODAY'S PARTNER", partnerLabel(card), fx, cyB, tx0 + tw - 18 - fx, 28, 1);
+    g.textAlign = "center"; g.fillStyle = "#87CEEB"; g.font = "600 26px Oswald"; g.fillText("VOICE CONNECT MEMORIAL", W / 2, H - 94);
+    g.fillStyle = "rgba(255,255,255,.5)"; g.font = "400 22px 'Noto Sans JP'"; g.fillText(`${SITE.hashtags.join("  ")}   ${SITE.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}`, W / 2, H - 58);
     return new Promise((res) => c.toBlob(res, "image/png"));
   }
   // X向けの横長カード（1200×675）。札を左、右に札名・正逆・キーワード・ラッキー・相棒
@@ -1109,26 +1169,15 @@
     if (reversed) { g.strokeStyle = "#87CEEB"; g.lineWidth = 1.5; g.stroke(); }
     g.fillStyle = reversed ? "#87CEEB" : "#060913"; g.fillText(bl, tx + 16, 332);
     g.fillStyle = "#D4AF6A"; g.font = "500 24px 'Noto Sans JP'"; g.fillText((side.keywords || []).map((k) => `「${k}」`).join(" "), tx, 392);
-    // ラッキー／相棒
-    const ly = 470;
-    colors.forEach((col, i) => { g.fillStyle = col; g.beginPath(); g.arc(tx + 18 + i * 34, ly, 18, 0, 7); g.fill(); g.strokeStyle = "#060913"; g.lineWidth = 3; g.stroke(); });
-    const lx = tx + 44 + (colors.length - 1) * 34;
-    g.fillStyle = "rgba(255,255,255,.55)"; g.font = "500 15px Oswald"; g.fillText("LUCKY COLOR", lx, ly - 10);
-    g.fillStyle = "#fff"; for (let sz = 24; sz >= 16; sz -= 2) { g.font = `700 ${sz}px 'Noto Sans JP'`; if (g.measureText(card.gem).width <= 360 - (lx - tx)) break; } g.fillText(card.gem, lx, ly + 16);
-    const px = tx + 470, pr = 44;
-    const face = await loadImg(faceUrl(card.characters[0].name));
-    const por = face || await loadImg(portraitUrl(card.characters[0].name), true);
-    if (por) {
-      try {
-        g.fillStyle = "#111A3A"; g.beginPath(); g.arc(px, ly, pr, 0, 7); g.fill();
-        g.save(); g.beginPath(); g.arc(px, ly, pr, 0, 7); g.clip();
-        if (face) g.drawImage(por, px - pr, ly - pr, pr * 2, pr * 2);
-        else { const s = Math.max(pr * 2 / por.width, pr * 2 / por.height) * 1.6; g.drawImage(por, px - por.width * s / 2, ly - pr - 10, por.width * s, por.height * s); }
-        g.restore(); g.strokeStyle = "#D4AF6A"; g.lineWidth = 2; g.beginPath(); g.arc(px, ly, pr, 0, 7); g.stroke();
-      } catch {}
-    }
-    g.fillStyle = "rgba(255,255,255,.55)"; g.font = "500 15px Oswald"; g.fillText("TODAY'S PARTNER", px + pr + 14, ly - 10);
-    g.fillStyle = "#fff"; for (let sz = 22; sz >= 14; sz -= 2) { g.font = `700 ${sz}px 'Noto Sans JP'`; if (g.measureText(partnerLabel(card)).width <= W - 60 - (px + pr + 14)) break; } g.fillText(partnerLabel(card), px + pr + 14, ly + 16);
+    // ラッキー（宝石・ナンバー・時間）と相棒（全員の顔）
+    const [gImgs, fImgs] = await Promise.all([gemImages(card), faceImages(card)]);
+    const gl = gemList(card), lucky = luckyOf(dateKey), cyA = 452, cyB = 538, numX = tx + 470;
+    g.textAlign = "left";
+    const gw = drawGems(g, gImgs, gl, tx, cyA, gl.length >= 3 ? 46 : 56), gx = tx + gw + 14;
+    drawLabeled(g, "LUCKY COLOR", card.gem, gx, cyA, numX - 20 - gx, 23, .75);
+    drawLuckyNums(g, lucky, numX, cyA, .72);
+    const fw = drawFaces(g, fImgs, tx, cyB, 30), fx = tx + fw + 14;
+    drawLabeled(g, "TODAY'S PARTNER", partnerLabel(card), fx, cyB, W - 60 - fx, 23, .75);
     g.fillStyle = "#87CEEB"; g.font = "600 18px Oswald"; g.fillText("VOICE CONNECT MEMORIAL", tx, H - 70);
     g.fillStyle = "rgba(255,255,255,.45)"; g.font = "400 15px 'Noto Sans JP'"; g.fillText(`${SITE.hashtags.join("  ")}   ${SITE.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}`, tx, H - 46);
     return new Promise((res) => c.toBlob(res, "image/png"));
