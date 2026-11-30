@@ -1714,7 +1714,7 @@
     const body = $("#dex-modal-body");
     const paint = () => {
       body.innerHTML = `
-        <div class="flex items-center justify-between gap-3 mb-5">
+        <div class="flex items-center justify-between gap-3 mb-5 pr-7 sm:pr-0">
           <p class="font-tarot text-[11px] tracking-[.4em] text-gold">COLLECTION · ${esc(id)}</p>
           <div class="flex gap-1 font-jp text-xs">
             <button class="dex-side clip-tag px-3 py-1 ${!reversed ? "bg-gold text-night" : "border border-white/20 text-white/50"} ${hasU ? "" : "opacity-30 cursor-not-allowed"}" data-side="u" ${hasU ? "" : "disabled"}>正位置</button>
