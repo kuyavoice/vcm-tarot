@@ -1464,7 +1464,7 @@
       const a11y = card ? ` role="button" tabindex="0" aria-label="${M}月${d}日 ${esc(card.nameJa)}${dr.reversed ? " 逆位置" : ""}"${calSel === key ? ' aria-pressed="true"' : ""}` : ' aria-hidden="true"';
       html += `<div class="day ${card ? "drawn" : future ? "future" : ""} ${key === t ? "today" : ""} ${calSel === key ? "sel" : ""}" data-key="${key}"${a11y} style="--c:${card ? (card.gemColors || ["#D4AF6A"])[0] : "#D4AF6A"}">
         <span class="n">${d}</span>
-        ${card ? `<span class="num ${dr.reversed ? "rev" : ""}">${esc(card.numeral)}</span><span class="dot"></span>` : `<span class="cal-star">·</span>`}
+        ${card ? `<span class="cal-card ${dr.reversed ? "rev" : ""}"><span class="num">${esc(card.numeral)}</span><img src="${esc(thumbOf(card.image))}" alt="" loading="lazy" decoding="async" onerror="this.remove()"></span>` : `<span class="cal-star">·</span>`}
       </div>`;
     }
     $("#cal").innerHTML = html;

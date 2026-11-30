@@ -481,6 +481,21 @@ button.wk:hover .wk-card { transform: translateY(-3px); }
 .bday-face { width: 3rem; height: 3rem; border-radius: 9999px; object-fit: cover; object-position: top; border: 2px solid #D4AF6A; background: #111A3A; box-shadow: 0 0 18px -2px rgba(212,175,106,.8); }
 @media (prefers-reduced-motion: reduce) { #greeting.bday { animation: none !important; box-shadow: 0 0 0 1px rgba(212,175,106,.6), 0 0 26px -6px rgba(212,175,106,.85); } }
 
+/* ============ 星図に札の絵（2026-12-01）。引いた日はローマ数字の代わりに札のサムネ（図鑑と同じ画像なので追加の読み込みは無い） ============ */
+.day { aspect-ratio: 3 / 4; }                                  /* スマホは札が入るよう縦長 */
+@media (min-width: 640px) { .day { aspect-ratio: 1; } }
+.day.drawn { background: rgba(17,26,58,.45); }
+.cal { z-index: 1; }                                           /* 線は札の下を通す */
+.chart svg { z-index: 0; }
+.chart svg line { stroke: rgba(212,175,106,.75); stroke-width: 1.2; }
+.cal-card { position: absolute; top: 14%; bottom: 7%; left: 50%; aspect-ratio: 9 / 16; transform: translateX(-50%); border-radius: 3px; overflow: hidden; border: 1px solid rgba(212,175,106,.75); background: #111A3A; box-shadow: 0 0 10px -1px var(--c, #D4AF6A); display: flex; align-items: center; justify-content: center; transition: transform .2s ease; }
+.cal-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.cal-card.rev { border-color: rgba(135,206,235,.9); }          /* 逆位置は逆さ＋水色の枠 */
+.cal-card.rev img { transform: rotate(180deg); }
+.cal-card .num { font-size: 9px; }                             /* 画像が読めないときだけ見える */
+.day.drawn:hover .cal-card, .day.drawn.sel .cal-card { transform: translateX(-50%) translateY(-2px) scale(1.07); }
+.day .n { z-index: 2; text-shadow: 0 0 4px #060913, 0 0 4px #060913; }
+
 /* ---------- キーボード操作の見える目印（a11y）: マウス・タップでは出ない ---------- */
 :focus-visible { outline: 2px solid #D4AF6A; outline-offset: 2px; }
 .tcard:focus-visible, .day.drawn:focus-visible { outline-offset: 3px; }
