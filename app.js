@@ -446,6 +446,38 @@
   window.addEventListener("hashchange", route);
 
   /* ---------- ENTRY ---------- */
+  /* ---------- 今夜の月（月齢の概算）と、入口の小さな札（月・連続日数・称号） ---------- */
+  const SYNODIC = 29.530588853;   // 朔望月（日）
+  // 平均朔望月からの概算（誤差は半日ほど）。その日の日本時間 21 時ごろの月。呼び名は月齢の目安
+  function moonOf(key) {
+    const jd = Date.parse(key + "T12:00:00Z") / 86400000 + 2440587.5;   // ユリウス日（UTC 12:00 = 日本時間 21:00）
+    const age = (((jd - 2451550.1) % SYNODIC) + SYNODIC) % SYNODIC;      // 2000-01-06 の新月から数える
+    const table = [[1, "新月"], [3.5, "三日月"], [6.4, "宵月"], [8.5, "上弦の月"], [11, "十日夜"], [13.3, "十三夜"], [15.3, "満月"], [16.3, "十六夜"], [17.3, "立待月"], [18.3, "居待月"], [19.3, "寝待月"], [21, "更待月"], [23.5, "下弦の月"], [28.8, "有明の月"]];
+    const name = (table.find(([lim]) => age < lim) || [0, "新月"])[1];
+    return { age, name, full: name === "満月" };
+  }
+  // 月の形（北半球の見え方: 満ちていく間は右側が光る）
+  let moonUid = 0;
+  function moonSvg(age) {
+    const id = "mn" + (++moonUid), p = age / SYNODIC, waxing = p < .5, k = Math.cos(2 * Math.PI * p), R = 44;
+    const rx = (Math.abs(k) * R).toFixed(2), limb = waxing ? 1 : 0, term = (k > 0) === waxing ? 0 : 1;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="${id}" cx="40%" cy="35%"><stop offset="0" stop-color="#FFFBEA"/><stop offset="1" stop-color="#E3C98A"/></radialGradient></defs>
+      <circle cx="50" cy="50" r="${R}" fill="#18214a"/>
+      <path d="M50 ${50 - R} A${R} ${R} 0 0 ${limb} 50 ${50 + R} A${rx} ${R} 0 0 ${term} 50 ${50 - R}Z" fill="url(#${id})"/>
+      <circle cx="50" cy="50" r="${R}" fill="none" stroke="#D4AF6A" stroke-width="2" stroke-opacity=".7"/></svg>`;
+  }
+  function renderEntryStatus() {
+    const box = $("#entry-status");
+    const draws = load(LS.draws, {}), streak = streakOf(draws);
+    const dexCount = Object.keys(load(LS.dex, {})).filter((k) => /^\d\d-[ur]$/.test(k)).length;
+    const moon = moonOf(todayKey());
+    document.body.classList.toggle("full-moon", moon.full);   // 満月の夜は入口の灯りが少し強くなる
+    const chips = [`<span class="chip moon"><span class="ico">${moonSvg(moon.age)}</span>今夜の月 <b>${moon.name}</b><span class="sub">月齢 約${Math.round(moon.age)}</span></span>`];
+    if (streak > 0) chips.push(`<a class="chip" href="#dex"><span class="ico star">✦</span>連続 <b>${streak}</b> 日</a>`);
+    if (dexCount > 0) { const ri = rankIndexOf(dexCount); chips.push(`<a class="chip" href="#dex"><span class="ico">${rankEmblemSvg(ri)}</span><b>${esc(ranks[ri].ja)}</b><span class="sub">${dexCount} / ${DEX_TOTAL}</span></a>`); }
+    box.innerHTML = chips.join("");
+  }
+
   function renderEntry() {
     $("#site-title").textContent = SITE.title;
     $("#site-title-en").textContent = SITE.titleEn;
@@ -490,6 +522,7 @@
       $(".mini-kw", mini).textContent = (side.keywords || []).join("・");
     }
     mini.classList.toggle("hidden", !todays);
+    renderEntryStatus();
     renderA2hs();
     requestAnimationFrame(fitMotes);
   }
@@ -724,6 +757,8 @@
     $("#tilt-btn").classList.toggle("hidden", !needsTiltPermission || reduceMotion);
     renderLuck(card, key);
     renderWeek(key);
+    const moon = moonOf(key);
+    $("#result-moon").innerHTML = `<span class="ico">${moonSvg(moon.age)}</span>今夜の月 ── ${moon.name}`;
     if (newlyRegistered) { newlyRegistered = false; setTimeout(() => playSe("register"), 500); }
 
     // Xシェア（§6）

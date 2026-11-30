@@ -123,6 +123,9 @@
             <img id="bday-face" class="hidden bday-face absolute -top-6 right-4" alt="" decoding="async" onerror="this.classList.add('hidden')">
           </div>
 
+          <!-- 今夜の月（毎日）と、連続日数・称号（記録がある人だけ）。JS が描く -->
+          <div id="entry-status" class="flex flex-wrap items-center justify-center gap-2"></div>
+
           <!-- 引いた済みの日だけ: 今日の札のミニ表示 -->
           <a id="today-mini" href="#result" class="today-mini hidden w-full max-w-xl text-left" aria-label="今日の札を見る">
             <div class="mini"><img alt="" decoding="async"></div>
@@ -176,6 +179,7 @@
       <div class="max-w-4xl mx-auto px-4 pt-6 sm:pt-10 pb-16">
         <p class="font-tarot text-[11px] tracking-[.45em] text-gold -mr-[.45em] text-center">TODAY'S CARD</p>
         <p id="result-date" class="font-en text-xs tracking-[.3em] text-white/40 text-center mt-1"></p>
+        <p id="result-moon" class="result-moon mt-2 flex items-center justify-center gap-1.5 font-jp text-[11px] text-white/55"></p>
         <div id="result-body" class="mt-6"></div>
         <p id="tilt-hint" class="mt-4 text-center font-en text-[10px] tracking-[.3em] text-white/35">MOVE / TILT TO SEE THE LIGHT</p>
         <div class="mt-2 text-center">
