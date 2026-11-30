@@ -186,6 +186,11 @@
           <button id="tilt-btn" class="hidden font-jp text-[11px] tracking-wider text-accent/80 border border-accent/40 px-3 py-1 hover:bg-accent hover:text-night transition-colors">傾きで光を見る（許可）</button>
         </div>
 
+        <!-- めくる瞬間をもう一度（札は変わらず、演出だけ再生） -->
+        <div class="mt-3 text-center">
+          <button id="btn-replay" type="button" class="font-jp text-[11px] tracking-wider text-gold/90 border border-gold/40 px-3 py-1.5 hover:bg-gold hover:text-night transition-colors">▶ めくる瞬間をもう一度</button>
+        </div>
+
         <!-- 今日のラッキー（要石の色＝ラッキーカラー／配役キャラ＝今日の相棒） -->
         <section class="mt-10">
           <p class="font-tarot text-[11px] tracking-[.45em] text-gold text-center">TODAY'S LUCK</p>
@@ -383,6 +388,8 @@
 
   <!-- 逆位置の沈み／めくりの粒子 -->
   <div id="dim"></div>
+  <!-- 「めくる瞬間をもう一度」の舞台（JS が札を差し込む。タップで閉じる） -->
+  <div id="replay" class="hidden" aria-hidden="true"></div>
   <canvas id="fx"></canvas>
 
   <!-- 札の全画面拡大 -->

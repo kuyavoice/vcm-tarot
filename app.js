@@ -427,7 +427,7 @@
     currentScreen = name; setBgm(name);
     // 画面が切り替わったら開いているモーダルは閉じる
     dexModal.classList.add("hidden"); $("#share-modal").classList.add("hidden"); zoom.classList.add("hidden"); $("#cele").classList.add("hidden");
-    closeMv(false);
+    closeMv(false); closeReplay();
     document.body.style.overflow = "";
     $('[data-nav="dex"]').classList.toggle("text-gold", name === "dex");
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -744,6 +744,40 @@
     try { await DeviceOrientationEvent.requestPermission(); } catch { /* 拒否 */ }
     $("#tilt-btn").classList.add("hidden");
   });
+
+  /* ---------- めくる瞬間をもう一度（結果画面。札は変わらず、演出だけ再生する） ---------- */
+  const replayEl = $("#replay");
+  let replayToken = 0;
+  async function replayReveal() {
+    const key = todayKey();
+    if (!load(LS.draws, {})[key]) return;
+    const draw = drawFor(key), card = tarotData[draw.card], token = ++replayToken, alive = () => token === replayToken;
+    replayEl.innerHTML = `<div class="replay-card">${cardMarkup(card, { faceUp: false })}</div>`;
+    replayEl.classList.remove("hidden");
+    const tc = $(".tcard", replayEl);
+    playSe("pick");
+    await wait(650); if (!alive()) return;
+    tc.classList.add("flipped"); playSe("flip");
+    await wait(reduceMotion ? 200 : 380); if (!alive()) return;
+    const r = tc.getBoundingClientRect();
+    burst(r.left + r.width / 2, r.top + r.height / 2, 120, 1.5); playSe("reveal"); buzz(18);
+    await wait(reduceMotion ? 0 : 320); if (!alive()) return;
+    if (draw.reversed) {
+      tc.classList.add("rev"); playSe("reversed");
+      const dim = $("#dim"); dim.classList.remove("flash"); void dim.offsetWidth; dim.classList.add("flash");
+      await wait(reduceMotion ? 200 : 750); if (!alive()) return;
+    }
+    if (!reduceMotion) enableTilt(tc);
+    await new Promise((res) => setTimeout(res, 2400));   // 余韻（タップすればすぐ閉じる）
+    if (alive()) closeReplay();
+  }
+  function closeReplay() {
+    if (replayEl.classList.contains("hidden")) return;
+    replayToken++; replayEl.classList.add("hidden"); replayEl.innerHTML = "";
+    if (!reduceMotion && currentScreen === "result") enableTilt($("#result-body .tcard"));   // 傾きの光を結果の札へ戻す
+  }
+  $("#btn-replay").addEventListener("click", replayReveal);
+  replayEl.addEventListener("click", closeReplay);
 
   /* ---------- RESULT ---------- */
   function renderResult() {
@@ -1653,7 +1687,8 @@
   dexModal.addEventListener("click", (e) => { if (e.target === dexModal || e.target === dexModal.firstElementChild) closeDexModal(); });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
-    if (!zoom.classList.contains("hidden")) closeZoom();
+    if (!replayEl.classList.contains("hidden")) closeReplay();
+    else if (!zoom.classList.contains("hidden")) closeZoom();
     else if (mvOpen) closeMv();
     else if (!$("#cele").classList.contains("hidden")) closeCelebration();
     else if (!$("#share-modal").classList.contains("hidden")) closeShare();
