@@ -375,7 +375,7 @@
     }, { once: true });
   }
   // AI音声の表記はボイスが1本でも設定されていれば表示
-  if (tarotData.some((c) => c.upright.voice || c.reversed.voice || c.charVoice)) $("#ai-voice-note").classList.remove("hidden");
+  if (tarotData.some((c) => c.upright.voice || c.reversed.voice || c.charVoice) || SITE.greetingVoice || extraCard.voice) $("#ai-voice-note").classList.remove("hidden");
 
   /* ---------- 入口のキービジュアル（動画があれば動画） ---------- */
   const KV_SRCSET = KV_IMAGE === "kv.webp" ? "kv_960.webp 960w, kv_1280.webp 1280w, kv.webp 1600w" : "";
@@ -485,12 +485,18 @@
     const todays = hasDrawnToday() ? drawFor(todayKey()) : null;
     const navName = todays?.navigator;
     const nav = navName ? navigators.find((n) => n.name === navName) : null;
-    // 挨拶の優先順: 代理案内役 → 誕生日 → （引いたことがある人だけ）時間帯 → 基本の挨拶
+    // 挨拶の優先順: 代理案内役 → 誕生日 → 今日引いたあと → 2回目以降 → 初めて（ボイスは後ろの3つだけ）
     const bday = birthdays[todayKey().slice(5)];
     const isBday = Boolean(bday && (bday.name || bday.greeting)) && !nav;
     const firstVisit = Object.keys(load(LS.draws, {})).length === 0;
     const bdayText = isBday ? (bday.greeting || `……今日は、${bday.name}の誕生日です。\n一緒に、お祝いしていきませんか。`) : "";
-    $("#greeting").textContent = nav?.greeting || bdayText || (firstVisit ? SITE.greeting : timeGreeting(Boolean(todays)));
+    const gKey = todays ? "drawn" : firstVisit ? "first" : "return";
+    const gText = { first: SITE.greeting, return: SITE.greetingReturn || SITE.greeting, drawn: SITE.greetingDrawn || SITE.greeting }[gKey];
+    $("#greeting").textContent = nav?.greeting || bdayText || gText;
+    const gVoice = !nav && !isBday && SITE.greetingVoice ? SITE.greetingVoice[gKey] : null;
+    const gBtn = $("#greeting-voice");
+    gBtn.classList.toggle("hidden", !gVoice);
+    gBtn.dataset.src = gVoice || "";
     $("#greeting").classList.toggle("bday", isBday);
     $("#bday-tag").classList.toggle("hidden", !isBday);
     const bface = $("#bday-face"), bsrc = isBday && bday.name ? faceUrl(bday.name) : "";
@@ -527,14 +533,7 @@
     requestAnimationFrame(fitMotes);
   }
 
-  // 時間帯の挨拶（端末の時刻。文面は tarot-data.js の timeGreetings）
-  function timeGreeting(drawn) {
-    const g = typeof timeGreetings !== "undefined" ? timeGreetings : {};
-    if (drawn && g.drawn) return g.drawn;
-    const h = new Date().getHours();
-    const slot = h < 2 ? "night" : h < 5 ? "late" : h < 10 ? "morning" : h < 17 ? "day" : h < 22 ? "evening" : "night";
-    return g[slot] || SITE.greeting;
-  }
+  $("#greeting-voice").addEventListener("click", (e) => { if (e.currentTarget.dataset.src) playVoice(e.currentTarget.dataset.src); });
 
   /* ---------- ホーム画面に追加（PWA） ---------- */
   let installPrompt = null;
@@ -1695,9 +1694,11 @@
             <p class="font-jp font-bold text-white/85">${esc(extraCard.nameJa)}</p>
             <p class="font-jp text-sm text-white/70 leading-relaxed">44枠すべてを登録したあなたへ。札の裏で、ずっと見守っていた人から。</p>
             ${extraCard.message ? `<div class="kuya-line"><p class="font-en text-[10px] tracking-[.3em] text-gold mb-1">ルナから</p><p class="font-jp text-sm leading-relaxed whitespace-pre-line">${esc(extraCard.message)}</p></div>` : ""}
+            ${extraCard.voice ? `<div><button type="button" class="extra-voice clip-tag inline-flex items-center gap-2 font-en tracking-widest text-xs px-4 py-2 border border-gold text-gold hover:bg-gold hover:text-night transition-colors">▶ VOICE</button></div>` : ""}
           </div>
         </div>
       </div>`;
+    $(".extra-voice", box)?.addEventListener("click", () => playVoice(extraCard.voice));
     const view = $(".card-view", box);
     view.addEventListener("click", () => openZoom({ image: extraCard.image, nameEn: extraCard.nameEn, nameJa: extraCard.nameJa }, false));
     if (!seen) {
