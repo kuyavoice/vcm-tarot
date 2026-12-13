@@ -1448,6 +1448,13 @@
         catch (e) { if (e && e.name !== "AbortError") await shareFallback(); }
         return;
       }
+      if (isPhone()) {
+        // スマホだが、画像を共有できないブラウザ（アプリ内ブラウザなど）: 本文とリンクだけで投稿画面を開く。
+        // 「Ctrl+V で貼る」という PC 向けの案内は出さない
+        window.open(shareState.intent, "_blank", "noopener");
+        toast("このブラウザだと、画像を一緒に送れないみたいだ。画像を付けたいときは「結果カードを保存」を使ってね", 8000);
+        return;
+      }
       if (navigator.clipboard && window.ClipboardItem && isSecureContext) {
         // PC: 画像をクリップボードへ（ユーザー操作の直後に呼ぶ必要があるので Promise で渡す）
         try {
