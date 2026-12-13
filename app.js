@@ -400,7 +400,7 @@
     img.src = KV_IMAGE; img.alt = "占い師の空夜"; img.className = "absolute inset-0 w-full h-full object-cover object-top";
     // 画面幅に合わせて 960 / 1280 / 1600px 版を出し分け（index.html の preload と同じ組）
     if (KV_SRCSET) { img.srcset = KV_SRCSET; img.sizes = "100vw"; }
-    img.fetchPriority = "high";
+    img.fetchPriority = window.__kvFirst === false ? "low" : "high";   // はじまりの画面の裏にあるときは後回し（index.html の先読みと同じ判定）
     img.decoding = "async"; img.onerror = () => { img.style.opacity = 0; };
     box.appendChild(img);
     if (KV_VIDEO) {

@@ -62,7 +62,7 @@ const AUDIO = {
 
 /* 拡張枠（§10）。設定するだけで有効になる差し込み口 */
 const KV_IMAGE = "kv.webp";     // 入口キービジュアル（16:9）
-const KV_VIDEO = "kv_loop.mp4"; // あれば動画、なければ静止画
+const KV_VIDEO = "";            // 動画を置いたら "kv_loop.mp4" と書く（空なら静止画）。ファイルが無いのに名前を書くと、開くたびに 404 になる
 
 /* 誕生日演出: "MM-DD"（日本時間）→ { name, greeting, card, line }。どれも省略可
    name:     キャラ名（portalCharacters と同じ表記）。入口の挨拶の枠が誕生日仕様になり、顔アイコンが出る
