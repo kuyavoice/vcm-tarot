@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 札ごとの OGP 画像（ogp/NN.jpg, 1200x630）とサイト全体の OGP（ogp.jpg）を一括生成する。
+札ごとに、向きの表示が無い版（NN.jpg）と、正位置（NN-u.jpg）・逆位置（NN-r.jpg）の版を作る。
 
 使い方（リポジトリ直下で）:
     node scripts/build-share.mjs      # 先にマニフェストを更新
@@ -146,7 +147,8 @@ def draw_text_fit(d: ImageDraw.ImageDraw, xy, text, make_font, max_width, start_
     return f.size if hasattr(f, "size") else size
 
 
-def build_card_ogp(card: dict, fonts: dict, out: Path):
+def build_card_ogp(card: dict, fonts: dict, out: Path, pos: str | None = None):
+    """pos: None＝向きの表示なし（以前からの版）／"u"＝正位置／"r"＝逆位置（札を上下逆さにして「逆位置」の札を付ける）"""
     img = background(seed=int(card["id"]) + 7)
     # 札（左寄せ・高さ 540）
     ch = 540
@@ -157,6 +159,8 @@ def build_card_ogp(card: dict, fonts: dict, out: Path):
     glow = glow.filter(ImageFilter.GaussianBlur(26))
     img = Image.alpha_composite(img.convert("RGBA"), glow)
     card_im = card_image(card, fonts, (cw, ch))
+    if pos == "r":
+        card_im = card_im.rotate(180)
     img.paste(card_im, (cx, cy), rounded_mask((cw, ch), 14))
     img = img.convert("RGB")
 
@@ -171,8 +175,22 @@ def build_card_ogp(card: dict, fonts: dict, out: Path):
     draw_text_fit(d, (tx, 222), card["nameEn"], lambda s: fonts["cinzel"](s, 700), maxw, 72, 40, fill=WHITE)
     d.text((tx, 318), card["nameJa"], font=fonts["noto"](40, 900), fill=WHITE)
 
-    draw_text_fit(d, (tx, 400), card["who"], lambda s: fonts["noto"](s, 700), maxw, 32, 20, fill=(235, 235, 245))
-    d.text((tx, 448), f"CV. {card['cv']}", font=fonts["noto"](20, 400), fill=(255, 255, 255, 160))
+    wy = 400
+    if pos:
+        # 正位置・逆位置の札（サイトのシェア画像と同じ見た目: 正位置は金、逆位置は藍に水色の縁）
+        label = "逆位置  REVERSED" if pos == "r" else "正位置  UPRIGHT"
+        bf = fonts["noto"](21, 700)
+        bw, by, bh = int(d.textlength(label, font=bf)) + 44, 380, 36
+        poly = [(tx, by), (tx + bw, by), (tx + bw - 12, by + bh), (tx, by + bh)]
+        if pos == "r":
+            d.polygon(poly, fill=DEEPBLUE, outline=ACCENT)
+            d.line(poly + [poly[0]], fill=ACCENT, width=2)
+        else:
+            d.polygon(poly, fill=GOLD)
+        d.text((tx + 16, by + bh / 2), label, font=bf, fill=ACCENT if pos == "r" else NIGHT, anchor="lm")
+        wy = 430   # 札のぶん、キャラ名と CV を下へ送る（行の間隔は少し詰める）
+    draw_text_fit(d, (tx, wy), card["who"], lambda s: fonts["noto"](s, 700), maxw, 32, 20, fill=(235, 235, 245))
+    d.text((tx, wy + (46 if pos else 48)), f"CV. {card['cv']}", font=fonts["noto"](20, 400), fill=(255, 255, 255, 160))
 
     d.text((tx, H - 92), "VOICE CONNECT MEMORIAL", font=fonts["oswald"](22, 600), fill=ACCENT)
     d.text((tx, H - 62), "kuyavoice.github.io/vcm-tarot", font=fonts["oswald"](16, 400), fill=(255, 255, 255, 110))
@@ -234,8 +252,11 @@ def main():
     for card in manifest["cards"]:
         if only and card["id"] != only:
             continue
-        build_card_ogp(card, fonts, ROOT / card["ogImage"])
-        n += 1
+        base = ROOT / card["ogImage"]
+        build_card_ogp(card, fonts, base)
+        build_card_ogp(card, fonts, base.with_name(f"{base.stem}-u.jpg"), "u")
+        build_card_ogp(card, fonts, base.with_name(f"{base.stem}-r.jpg"), "r")
+        n += 3
     if not only:
         build_site_ogp(manifest["site"], fonts, ROOT / "ogp.jpg")
     print(f"OGP画像を {n} 枚生成（ogp/）。{'' if only else 'サイト全体の ogp.jpg も更新。'}")

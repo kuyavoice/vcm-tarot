@@ -1020,7 +1020,8 @@
     warnStorage();
 
     // Xシェア（§6）
-    const shareUrl = `${SITE.url}share/${card.id}.html`;
+    // リンク先は向きごとのページ（-u 正位置 / -r 逆位置）。X のカードに、向きの合った絵が出る
+    const shareUrl = `${SITE.url}share/${card.id}-${draw.reversed ? "r" : "u"}.html`;
     const side = draw.reversed ? card.reversed : card.upright;
     const text = [
       `${nav ? nav.name : "空夜"}が引いてくれた、今日の私の一枚は…`,
