@@ -573,3 +573,6 @@ a.chip::after { inset: -7px 0; }
 .day.drawn::after { inset: 0 -2px; }
 /* 斜めカットのボタンは枠の外に当たり判定を出せない（clip-path で切れる）ので、実寸を 44px に */
 .voice-play, .extra-voice, .dex-side, .share-kind, #cele-close, #btn-chart { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
+
+/* ♪ボタン: 音ありのときは金の地に夜色の文字（2026-12-13。以前は文字が見えなかった） */
+#bgm-btn.on { background-color: #D4AF6A; color: #060913; }

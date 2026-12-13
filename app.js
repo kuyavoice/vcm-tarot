@@ -322,8 +322,9 @@
     const hasBgm = Object.values(AUDIO.bgm).some((u) => snd.exists[u]);
     btn.classList.toggle("hidden", !hasBgm);
     btn.textContent = snd.muted ? "♪" : "♪ ON";
-    btn.classList.toggle("bg-gold", !snd.muted); btn.classList.toggle("text-night", !snd.muted);
+    btn.classList.toggle("on", !snd.muted);   // 色は style.css の #bgm-btn.on（Tailwind の bg-gold は bg-night/80 に負けて、暗い地に暗い文字になっていた）
     btn.setAttribute("aria-pressed", String(!snd.muted));
+    btn.setAttribute("aria-label", snd.muted ? "♪ BGMを鳴らす" : "♪ ON BGMを止める");
   }
   $("#bgm-btn").addEventListener("click", () => {
     snd.muted = !snd.muted; save(LS.bgm, snd.muted); syncBgmButton();
