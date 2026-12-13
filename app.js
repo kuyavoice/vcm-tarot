@@ -1900,18 +1900,34 @@
     $("#gate-moon").innerHTML = moonSvg(moonOf(todayKey()).age);   // 今夜の月
     gate.classList.remove("hidden", "out");
     document.body.style.overflow = "hidden";
-    currentScreen = "opening"; setBgm("opening");   // 曲を用意しておく（鳴り始めるのはタップの瞬間）
+    currentScreen = "opening";
+    // オープニング曲は、この画面が出た瞬間から読み込み始める（ほかの音の存在確認を待たない）。
+    // 以前は確認が済んでから読み始めていたため、回線が遅いと曲が鳴らないままオープニングが進んだ
+    const a = new Audio(AUDIO.bgm.opening); a.preload = "auto"; a.loop = false; a.volume = 0;
+    a.addEventListener("ended", () => { if (snd.bgm === a) { snd.bgm = null; snd.bgmKey = null; setBgm(currentScreen); } });
+    a.addEventListener("error", () => { if (snd.bgm === a) { snd.bgm = null; snd.bgmKey = null; } });   // 曲が無いときはメインへ任せる
+    snd.bgm = a; snd.bgmKey = "opening"; snd.bgmUrl = AUDIO.bgm.opening; a.load();
     requestAnimationFrame(() => $("#gate-on").focus({ preventScroll: true }));
   }
-  function leaveGate(withSound) {
+  async function leaveGate(withSound) {
     if (!gateOpen) return;
     gateOpen = false;
+    snd.unlocked = true;
     snd.muted = !withSound; save(LS.bgm, snd.muted); syncBgmButton();
-    if (!withSound && snd.bgm) snd.bgm.pause();
+    const a = snd.bgm;
+    if (!withSound && a) a.pause();
+    if (withSound && a) {
+      a.play().catch(() => {});   // タップの中で再生を始める（ブラウザの制限）
+      // 曲が実際に鳴り始めてから絵を出す（最大4秒待つ）。待つ間はボタンに「読み込み中」
+      if (a.readyState < 3) {
+        $("#gate-on").textContent = "♪ 読み込み中…"; $("#gate-on").disabled = true; $("#gate-off").disabled = true;
+        await new Promise((res) => { a.addEventListener("playing", res, { once: true }); a.addEventListener("error", res, { once: true }); setTimeout(res, 4000); });
+      }
+      if (snd.bgm === a) fadeTo(a, AUDIO.bgmVolume, 900);
+    }
     gate.classList.add("out");
     setTimeout(() => gate.classList.add("hidden"), 950);
     playOpening();
-    if (withSound && snd.bgm) { snd.unlocked = true; snd.bgm.play().catch(() => {}); fadeTo(snd.bgm, AUDIO.bgmVolume, 900); }
   }
   $("#gate-on").addEventListener("click", () => leaveGate(true));
   $("#gate-off").addEventListener("click", () => leaveGate(false));
