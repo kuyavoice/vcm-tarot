@@ -577,3 +577,18 @@ a.chip::after { inset: -7px 0; }
 
 /* ♪ボタン: 音ありのときは金の地に夜色の文字（2026-12-13。以前は文字が見えなかった） */
 #bgm-btn.on { background-color: #D4AF6A; color: #060913; }
+
+/* ---------- iPhone のノッチ・ホームバー（safe area） ----------
+   viewport-fit=cover で画面の端まで描いているので、端に固定している要素だけ、safe area の分だけ内側へ寄せる。
+   効くのは、ホーム画面に追加して開いたとき（上＝時計や電池の表示）、横向き（左右＝ノッチ）、下端（ホームバー）。
+   safe area が無い端末では env() が 0 になり、見た目は変わらない。
+   main・footer は Tailwind の pt-14 / md:pt-16 / pb-8 / px-4 に勝たせるため :root を付けている（数値はその値に足している） */
+:root { --sat: env(safe-area-inset-top, 0px); --sar: env(safe-area-inset-right, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); }
+header { padding: var(--sat) var(--sar) 0 var(--sal); }
+:root main { padding-top: calc(3.5rem + var(--sat)); padding-left: var(--sal); padding-right: var(--sar); }
+@media (min-width: 768px) { :root main { padding-top: calc(4rem + var(--sat)); } }
+:root footer { padding-bottom: calc(2rem + var(--sab)); padding-left: calc(1rem + var(--sal)); padding-right: calc(1rem + var(--sar)); }
+#bgm-btn { bottom: calc(1.25rem + var(--sab)); left: calc(1.25rem + var(--sal)); }
+#toast { bottom: calc(6rem + var(--sab)); }
+#zoom-close, #opening-skip { top: calc(1rem + var(--sat)); right: calc(1rem + var(--sar)); }
+#share-modal, #dex-modal { padding-top: var(--sat); padding-bottom: var(--sab); }
