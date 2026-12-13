@@ -318,6 +318,7 @@ body { background: #060913; }
 
 /* EXTRA 開放演出（裏面が表を向く） */
 .extra-reveal .tcard-inner { transition-duration: 1.2s; }
+.card-view.extra-reveal .tcard:not(.flipped) .tcard-inner { transform: none; }   /* 初回は裏向きで待つ（.card-view の「常に表」を打ち消す。以前は最初から表で、めくりが見えなかった） */
 
 /* ============ reduced motion ============ */
 @media (prefers-reduced-motion: reduce) {

@@ -1663,7 +1663,7 @@
     setTimeout(() => burst(innerWidth / 2 - 120, innerHeight / 2 - 60, 60, 2), 650);
     setTimeout(() => burst(innerWidth / 2 + 120, innerHeight / 2 - 60, 60, 2), 900);
   }
-  const closeCelebration = () => { $("#cele").classList.add("hidden"); modalClosed(); ovClosed($("#cele")); tryDexReveal(); };
+  const closeCelebration = () => { $("#cele").classList.add("hidden"); modalClosed(); ovClosed($("#cele")); tryDexReveal(); tryExtraReveal(); };
   $("#cele-close").addEventListener("click", closeCelebration);
   $("#cele").addEventListener("click", (e) => { if (e.target === $("#cele")) closeCelebration(); });
 
@@ -1825,10 +1825,22 @@
     $(".extra-voice", box)?.addEventListener("click", () => playVoice(extraCard.voice));
     const view = $(".card-view", box);
     view.addEventListener("click", () => openZoom({ image: extraCard.image, nameEn: extraCard.nameEn, nameJa: extraCard.nameJa }, false));
+    // 初回だけ「裏面のルナが表を向く」演出。札が画面に見えていて、祝福などが重なっていないときに始める
+    extraIO?.disconnect(); extraIO = null; extraPending = !seen;
     if (!seen) {
-      // 初回だけ「裏面のルナが表を向く」演出
-      setTimeout(() => { $(".tcard", box).classList.add("flipped"); playSe("extra"); save(LS.extra, true); }, 600);
+      if ("IntersectionObserver" in window) { extraIO = new IntersectionObserver((es) => { extraInView = es.some((e) => e.isIntersecting); tryExtraReveal(); }, { threshold: .6 }); extraIO.observe($(".tcard", box)); }
+      else { extraInView = true; setTimeout(tryExtraReveal, 600); }
     }
+  }
+  let extraIO = null, extraPending = false, extraInView = false;
+  function tryExtraReveal() {
+    if (!extraPending || !extraInView || currentScreen !== "dex" || openModal()) return;
+    extraPending = false; extraIO?.disconnect(); extraIO = null;
+    setTimeout(() => {
+      const tc = $("#dex-extra .tcard");
+      if (!tc || currentScreen !== "dex") { extraPending = true; return; }   // 待つ間に離れたら、次に図鑑を開いたときにもう一度
+      tc.classList.add("flipped"); playSe("extra"); save(LS.extra, true);
+    }, 600);
   }
   const dexModal = $("#dex-modal");
   function openDexModal(id, startReversed) {
@@ -1856,7 +1868,7 @@
     document.body.style.overflow = "hidden";
     modalOpened(dexModal, "#dex-modal-close"); ovOpened(dexModal, closeDexModal);
   }
-  function closeDexModal() { dexModal.classList.add("hidden"); document.body.style.overflow = ""; modalClosed(); ovClosed(dexModal); tryDexReveal(); }
+  function closeDexModal() { dexModal.classList.add("hidden"); document.body.style.overflow = ""; modalClosed(); ovClosed(dexModal); tryDexReveal(); tryExtraReveal(); }
   $("#dex-modal-close").addEventListener("click", closeDexModal);
   dexModal.addEventListener("click", (e) => { if (e.target === dexModal || e.target === dexModal.firstElementChild) closeDexModal(); });
   document.addEventListener("keydown", (e) => {
