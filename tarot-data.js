@@ -34,7 +34,7 @@ const SITE = {
 };
 
 /* 抽選の設定 */
-const REVERSED_RATE = 0.3;      // 逆位置の確率（仮・調整可）
+const REVERSED_RATE = 0.45;     // 逆位置の確率（2026-12-13 作者指定で 30% → 45%）
 const NAVIGATOR_RATE = 0.03;    // 代理案内役が出る確率（navigators が空なら無効）
 
 /* 音（docs/素材リスト.md の C 項と同じファイル名。置くだけで鳴る。無いものは無音） */
