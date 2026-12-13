@@ -435,6 +435,7 @@
   function show(name) {
     rememberScroll();   // 離れる画面で読んでいた位置を控える
     dayShown = todayKey(); clearTimeout(dayTimer); dayTimer = setTimeout(checkDay, msToNextMidnightJST() + 800);
+    const backY = enterEntry();   // 描く前に、この履歴の番号を決める（描画の中で祝福が開くと履歴を積むため）
     // 初回表示と、めくった直後（draw → result。札の余韻を切らない）はワイプしない
     if (booted && currentScreen !== name && !(currentScreen === "draw" && name === "result")) playWipe();
     booted = true;
@@ -456,7 +457,7 @@
     if (name === "draw") renderFan();
     if (name === "result") renderResult();
     if (name === "dex") renderDex();
-    restoreScroll();
+    restoreScroll(backY);
   }
 
   /* ---------- 「戻る」で前の画面に戻ったら、読んでいた位置へ戻す ----------
@@ -471,11 +472,15 @@
     if (entryId == null) return;
     scrollMem.pos[entryId] = Math.round(window.scrollY); saveScrollMem();
   }
-  function restoreScroll() {
+  // 画面を描く前に呼ぶ: いまの履歴の番号を決め、戻すべき位置を返す（新しく開いた履歴は 0）
+  function enterEntry() {
     const st = history.state || {};
-    let y = 0;
-    if (st.id != null) { entryId = st.id; y = scrollMem.pos[entryId] || 0; }
-    else { entryId = ++scrollMem.n; saveScrollMem(); try { history.replaceState({ ...st, id: entryId }, ""); } catch {} }
+    if (st.id != null) { entryId = st.id; return scrollMem.pos[entryId] || 0; }
+    entryId = ++scrollMem.n; saveScrollMem(); try { history.replaceState({ ...st, id: entryId }, ""); } catch {}
+    return 0;
+  }
+  // 画面を描いたあとに呼ぶ
+  function restoreScroll(y) {
     if (y > 0) { const go = () => window.scrollTo({ top: y, behavior: "instant" }); go(); requestAnimationFrame(go); }
   }
   addEventListener("pagehide", rememberScroll);   // 再読み込みでも同じ位置から
