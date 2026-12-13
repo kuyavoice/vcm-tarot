@@ -1888,13 +1888,41 @@
     if (location.hash === next) route(); else location.hash = next;
   }
   opening.addEventListener("click", endOpening);
-  document.addEventListener("keydown", (e) => { if (!opDone && (e.key === " " || e.key === "Enter" || e.key === "Escape")) endOpening(); });
+  document.addEventListener("keydown", (e) => { if (!gateOpen && !opDone && (e.key === " " || e.key === "Enter" || e.key === "Escape")) endOpening(); });
+
+  /* ---------- はじまりの画面（オープニングの前。音あり／音なしを選ぶ） ----------
+     ブラウザは最初のタップまで音を出せず、オープニングは「タップ＝スキップ」なので、
+     ここで一度タップしてもらうことでオープニング曲（AUDIO.bgm.opening）が頭から鳴る */
+  const gate = $("#gate");
+  let gateOpen = false;
+  function openGate() {
+    gateOpen = true;
+    $("#gate-moon").innerHTML = moonSvg(moonOf(todayKey()).age);   // 今夜の月
+    gate.classList.remove("hidden", "out");
+    document.body.style.overflow = "hidden";
+    currentScreen = "opening"; setBgm("opening");   // 曲を用意しておく（鳴り始めるのはタップの瞬間）
+    requestAnimationFrame(() => $("#gate-on").focus({ preventScroll: true }));
+  }
+  function leaveGate(withSound) {
+    if (!gateOpen) return;
+    gateOpen = false;
+    snd.muted = !withSound; save(LS.bgm, snd.muted); syncBgmButton();
+    if (!withSound && snd.bgm) snd.bgm.pause();
+    gate.classList.add("out");
+    setTimeout(() => gate.classList.add("hidden"), 950);
+    playOpening();
+    if (withSound && snd.bgm) { snd.unlocked = true; snd.bgm.play().catch(() => {}); fadeTo(snd.bgm, AUDIO.bgmVolume, 900); }
+  }
+  $("#gate-on").addEventListener("click", () => leaveGate(true));
+  $("#gate-off").addEventListener("click", () => leaveGate(false));
+  // Tab は2つのボタンの間だけで回す
+  gate.addEventListener("keydown", (e) => { if (e.key !== "Tab") return; e.preventDefault(); (document.activeElement === $("#gate-on") ? $("#gate-off") : $("#gate-on")).focus(); });
 
   /* ---------- 起動 ---------- */
   route();
   const params = new URLSearchParams(location.search);
   const introSeen = (() => { try { return sessionStorage.getItem("vcm-tarot:intro"); } catch { return "1"; } })();
   const wantsIntro = params.has("intro") || (!introSeen && (location.hash === "" || location.hash === "#entry"));
-  if (wantsIntro && !reduceMotion) playOpening();
+  if (wantsIntro && !reduceMotion) openGate();
   console.log("%c KOTONOHA ARCANA %c 今日の一枚は、あなたのためだけに。", "background:#D4AF6A;color:#060913;font-weight:bold;padding:2px 6px", "color:#87CEEB");
 })();

@@ -50,7 +50,7 @@
   </script>
   <!-- LCP: 入口のKV（JSで差し込むので先読みが効く） -->
   <link rel="preload" as="image" href="kv.webp" imagesrcset="kv_960.webp 960w, kv_1280.webp 1280w, kv.webp 1600w" imagesizes="100vw" fetchpriority="high">
-  <link rel="stylesheet" href="style.css?v=20261213b">
+  <link rel="stylesheet" href="style.css?v=20261214">
 </head>
 
 <body class="font-jp text-white antialiased overflow-x-hidden bg-night min-h-[100svh] flex flex-col">
@@ -58,6 +58,24 @@
   <!-- ================================================================
        OPENING（初回訪問時のスライドショー。JSが SITE.intro から生成）
   ================================================================= -->
+  <!-- ================================================================
+       はじまりの画面（オープニングの前に一度だけ。音あり／音なしを選ぶ）
+       ブラウザは最初のタップまで音を出せないので、ここでのタップでオープニング曲が鳴り始める
+  ================================================================= -->
+  <div id="gate" class="hidden" role="dialog" aria-modal="true" aria-label="はじめに">
+    <div class="starfield absolute inset-0"></div>
+    <div class="gate-back" aria-hidden="true"><img src="cards/thumb/back.webp" alt="" decoding="async" onerror="this.style.opacity=0"></div>
+    <div id="gate-moon" class="gate-moon" aria-hidden="true"></div>
+    <p class="font-tarot text-[11px] tracking-[.45em] text-gold -mr-[.45em]">KOTONOHA ARCANA</p>
+    <p class="font-jp font-black text-4xl sm:text-5xl tracking-wider -mt-1">言ノ葉のアルカナ</p>
+    <p class="font-jp text-sm tracking-[.2em] text-white/75 -mt-2">〜空夜のタロット占い〜</p>
+    <div class="mt-5 flex flex-col items-center gap-3">
+      <button id="gate-on" type="button" class="gate-btn gate-main clip-tag bg-gold text-night font-jp font-bold tracking-widest px-10 py-4 hover:bg-white transition-colors">♪ 音ありで始める</button>
+      <button id="gate-off" type="button" class="gate-btn clip-tag border border-white/35 text-white/80 font-jp tracking-widest px-10 py-3 hover:bg-white hover:text-night transition-colors">音なしで始める</button>
+      <p class="font-jp text-[11px] text-white/50 leading-relaxed mt-1">音楽と声が流れます。あとから左下の ♪ でいつでも切り替えられます。</p>
+    </div>
+  </div>
+
   <div id="opening" class="hidden" role="dialog" aria-label="オープニング" tabindex="-1">
     <div id="opening-slides"></div>
     <div class="dialog">
@@ -483,7 +501,7 @@
     </div>
   </div>
 
-  <script src="tarot-data.js?v=20261213b"></script>
-  <script src="app.js?v=20261213b"></script>
+  <script src="tarot-data.js?v=20261214"></script>
+  <script src="app.js?v=20261214"></script>
 </body>
 </html>
