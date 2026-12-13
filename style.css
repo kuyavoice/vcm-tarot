@@ -557,6 +557,8 @@ body.full-moon .kv-glow { filter: brightness(1.3); }
 .tcard:focus-visible, .day.drawn:focus-visible { outline-offset: 3px; }
 
 /* ============ スマホの操作性（2026-12-13） ============ */
+/* 引く画面: 下に引っ張って更新する動きを止める（なぞる途中の誤操作よけ。ほかの画面では止めない） */
+html.no-pull, html.no-pull body { overscroll-behavior-y: none; }
 /* 押し場所を 44px 以上に。見た目はそのまま、透明な当たり判定だけを外へ広げる */
 .tap-more, .pos-help, a.chip, #btn-replay, #tilt-btn, #a2hs-btn, .day.drawn { position: relative; }
 .tap-more::after, .pos-help::after, a.chip::after, #btn-replay::after, #tilt-btn::after, #a2hs-btn::after, #greeting-voice::after, #opening-skip::after, .day.drawn::after { content: ""; position: absolute; }

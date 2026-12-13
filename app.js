@@ -433,6 +433,7 @@
     if (voiceAudio && !voiceAudio.paused) { voiceAudio.pause(); duck(false); }   // 画面を移ったら読み上げは止める（BGMの音量も戻す）
     document.body.style.overflow = "";
     $('[data-nav="dex"]').classList.toggle("text-gold", name === "dex");
+    document.documentElement.classList.toggle("no-pull", name === "draw");   // 引く画面では「下に引っ張って更新」を止める（なぞる途中の誤操作よけ）
     window.scrollTo({ top: 0, behavior: "instant" });
     clearInterval(countdownTimer);
     if (name === "entry") renderEntry();
@@ -616,9 +617,15 @@
     $("#draw-lead").textContent = "気になる一枚に、指を伸ばして。";
     const n = window.innerWidth < 640 ? 7 : 9;
     const spread = window.innerWidth < 640 ? 9 : 7; // 1枚あたりの角度
-    const radius = window.innerWidth < 640 ? 320 : 460;
+    let radius = window.innerWidth < 640 ? 320 : 460;
     const sx = window.innerWidth < 640 ? 70 : 110;   // シャッフルで抜く幅
     fan.innerHTML = Array.from({ length: n }, (_, i) => cardMarkup(null, { thumb: true })).join("");
+    // いちばん外の札まで扇の枠の内側に収める（画面の端からなぞると、スマホ本体の「戻る」ジェスチャーとぶつかるため）
+    const cw = fan.firstElementChild.offsetWidth, aMax = (n - 1) / 2 * spread * Math.PI / 180;
+    if (cw && fan.clientWidth) {
+      const half = (cw * Math.cos(aMax) + cw * 16 / 9 * Math.sin(aMax)) / 2;   // 傾いた札の横幅の半分
+      radius = Math.min(radius, Math.max(120, (fan.clientWidth / 2 - 6 - half) / Math.sin(aMax)));
+    }
     // めくった瞬間に絵が出るよう、今日の札を裏で読み込んでおく
     const pre = new Image(); pre.decoding = "async"; pre.src = tarotData[drawFor(todayKey()).card].image;
     [...fan.children].forEach((el, i) => {
