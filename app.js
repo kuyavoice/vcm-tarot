@@ -660,6 +660,10 @@
     const key = todayKey();
     const draw = drawFor(key);
     const card = tarotData[draw.card];
+    // 選んだ瞬間に記録する（めくる途中で「戻る」や再読み込みをしても、今日の札は失われない）
+    recordDraw(key, draw);
+    // 途中で画面を離れたら、演出の続きも結果への移動もやめる（以前は数秒後に結果画面へ飛ばしていた）
+    const here = () => currentScreen === "draw" && el.isConnected;
     // 選んだ札の表面に本日の札を描き込む
     $(".face.front", el).innerHTML = `
       <div class="ph">
@@ -668,21 +672,25 @@
       <img src="${esc(card.image)}" alt="" decoding="async" onerror="this.style.opacity=0"><div class="holo"></div>`;
 
     await wait(600);            // 中央へ移動
+    if (!here()) return;
     el.classList.add("flipped"); playSe("flip"); // 0.6s で裏返る
     await wait(reduceMotion ? 200 : 380);
+    if (!here()) return;
     const r = el.getBoundingClientRect();
     burst(r.left + r.width / 2, r.top + r.height / 2, charged ? 150 : 70, charged ? 1.7 : 1); playSe("reveal");   // めくれた瞬間に粒子（光を溜めていたら大きく）
     buzz(charged ? [20, 40, 70] : 18);
     await wait(reduceMotion ? 0 : 320);
+    if (!here()) return;
     if (draw.reversed) {
       el.classList.add("rev"); playSe("reversed");
       const dim = $("#dim"); dim.classList.remove("flash"); void dim.offsetWidth; dim.classList.add("flash"); // 画面が一瞬沈む
       await wait(reduceMotion ? 200 : 750);
+      if (!here()) return;
     }
     enableTilt(el);              // 光を見せてから結果へ
     await wait(900);
-    recordDraw(key, draw);
-    location.hash = "#result";
+    if (!here()) return;
+    location.replace("#result");   // 引く画面は履歴に残さない（結果で「戻る」を押したら入口へ）
   }
 
   /* ---------- めくりの粒子（canvas） ---------- */
