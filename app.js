@@ -327,7 +327,7 @@
     const from = audio.volume, start = performance.now();
     const step = (t) => {
       if (audio._fade !== id) return;
-      const k = Math.min(1, (t - start) / ms);
+      const k = Math.max(0, Math.min(1, (t - start) / ms));   // 最初のコマは t が start より僅かに前のことがある。負の音量は例外になり、フェードがそこで止まって無音のままになる
       audio.volume = from + (target - from) * k;
       if (k < 1) requestAnimationFrame(step); else done?.();
     };
