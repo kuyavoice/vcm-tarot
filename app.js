@@ -2019,7 +2019,7 @@
     setTimeout(() => { opening.classList.add("hidden"); $("#opening-slides").innerHTML = ""; }, 1100);
     // そのまま札を引く画面へ（当日引いた済みなら入口に戻る）
     const next = hasDrawnToday() ? "#entry" : "#draw";
-    if (location.hash === next) route(); else location.hash = next;
+    if ((location.hash || "#entry") === next) route(); else location.hash = next;   // ハッシュなし＝入口。同じ画面の履歴を二重に積まない
   }
   opening.addEventListener("click", endOpening);
   document.addEventListener("keydown", (e) => { if (!gateOpen && !opDone && (e.key === " " || e.key === "Enter" || e.key === "Escape")) endOpening(); });
