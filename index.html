@@ -45,7 +45,7 @@
       document.head.appendChild(l);
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=20261224">
+  <link rel="stylesheet" href="style.css?v=20261225">
   <!-- Tailwind CSS（ビルド済みの tailwind.css。2026-12-13 に CDN から切り替え）。
        クラスを足した・変えたら bash scripts/tailwind/build.sh を実行すること（app.js / tarot-data.js の中のクラスも対象）。
        CDN のときと同じ優先順位にするため、style.css の後＝<head> の最後に置く。順番を変えないこと -->
@@ -491,6 +491,7 @@
     <button id="dbg-toggle" class="text-accent font-bold w-full text-left" aria-expanded="true" aria-controls="dbg-panel">DEBUG ▾</button>
     <div id="dbg-panel" class="space-y-2">
     <label class="block">日付（JST）<input id="dbg-date" type="date" class="mt-1 w-full bg-deepblue border border-white/20 px-2 py-1 text-white"></label>
+    <label class="block">札を指定<select id="dbg-card" class="mt-1 w-full bg-deepblue border border-white/20 px-2 py-1 text-white"></select></label>
     <div class="grid grid-cols-2 gap-2">
       <button id="dbg-today" class="border border-white/30 px-2 py-1 hover:bg-white hover:text-night">今日に戻す</button>
       <button id="dbg-redraw" class="border border-white/30 px-2 py-1 hover:bg-white hover:text-night">今日の記録を消す</button>
@@ -501,7 +502,7 @@
     </div>
   </div>
 
-  <script src="tarot-data.js?v=20261224"></script>
-  <script src="app.js?v=20261224"></script>
+  <script src="tarot-data.js?v=20261225"></script>
+  <script src="app.js?v=20261225"></script>
 </body>
 </html>

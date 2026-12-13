@@ -46,6 +46,18 @@
   /* ---------- 日本時間の日付キー ---------- */
   const JST_MS = 9 * 60 * 60 * 1000;
   let debugDate = (() => { try { return sessionStorage.getItem("vcm-tarot:debug-date"); } catch { return null; } })() || null;
+  // デバッグ用: 出る札を指定する（"14" ＝14番の正位置／"14r" ＝逆位置）。?debug=1&card=14r でも指定できる（card= だけなら解除）
+  let debugCard = (() => {
+    if (!DEBUG) return null;
+    try {
+      const q = new URLSearchParams(location.search).get("card");
+      if (q !== null) {
+        const m = /^(\d{1,2})(r?)$/i.exec(q.trim());
+        m ? sessionStorage.setItem("vcm-tarot:debug-card", parseInt(m[1], 10) + (m[2] ? "r" : "")) : sessionStorage.removeItem("vcm-tarot:debug-card");
+      }
+      return sessionStorage.getItem("vcm-tarot:debug-card");
+    } catch { return null; }
+  })() || null;
   function jstDateKey(ms = Date.now()) {
     return new Date(ms + JST_MS).toISOString().slice(0, 10);
   }
@@ -105,6 +117,10 @@
   // その日の札を決める（記録があれば記録を優先）
   function drawFor(key) {
     const draws = load(LS.draws, {});
+    if (DEBUG && debugCard) {   // デバッグ: 指定した札を必ず出す（その日の記録より優先）
+      const n = parseInt(debugCard, 10);
+      if (n >= 0 && n < CARD_COUNT) return { card: n, reversed: /r$/.test(debugCard), navigator: null, recorded: Boolean(draws[key]) };
+    }
     if (draws[key]) return { ...draws[key], recorded: true };
 
     const seed = getSeed();
@@ -2067,13 +2083,22 @@
     const dateInput = $("#dbg-date");
     const info = () => {
       const d = drawFor(todayKey());
-      $("#dbg-info").textContent = `key=${todayKey()} card=${tarotData[d.card].id} ${d.reversed ? "R" : "U"} ${d.recorded ? "(recorded)" : ""} seed=${getSeed().slice(0, 8)}… / 音: 音量固定=${volLocked ? "はい" : "いいえ"} WebAudio=${useGraph ? (snd.ctx ? snd.ctx.state : "未開始") : "使わない"} BGM要素=${snd.pool.map((a) => (a._ok ? "可" : "未") + (a._gain ? a._gain.gain.value.toFixed(2) : "直")).join(" ")} 効果音=${Object.keys(snd.buf).length} / 共有: share=${typeof navigator.share === "function" ? "有" : "無"} canShare=${typeof navigator.canShare === "function" ? "有" : "無"} 画像=${canShareFiles() ? "可" : "不可"} スマホ判定=${isPhone() ? "はい" : "いいえ"} 安全な接続=${isSecureContext ? "はい" : "いいえ"}${lastShareError ? ` 直近の失敗=${lastShareError}` : ""}`;
+      $("#dbg-info").textContent = `key=${todayKey()} card=${tarotData[d.card].id} ${d.reversed ? "R" : "U"} ${d.recorded ? "(recorded)" : ""}${debugCard ? " [札を指定中]" : ""} seed=${getSeed().slice(0, 8)}… / 音: 音量固定=${volLocked ? "はい" : "いいえ"} WebAudio=${useGraph ? (snd.ctx ? snd.ctx.state : "未開始") : "使わない"} BGM要素=${snd.pool.map((a) => (a._ok ? "可" : "未") + (a._gain ? a._gain.gain.value.toFixed(2) : "直")).join(" ")} 効果音=${Object.keys(snd.buf).length} / 共有: share=${typeof navigator.share === "function" ? "有" : "無"} canShare=${typeof navigator.canShare === "function" ? "有" : "無"} 画像=${canShareFiles() ? "可" : "不可"} スマホ判定=${isPhone() ? "はい" : "いいえ"} 安全な接続=${isSecureContext ? "はい" : "いいえ"}${lastShareError ? ` 直近の失敗=${lastShareError}` : ""}`;
     };
     setInterval(info, 1000);
     dateInput.value = todayKey();
     dateInput.addEventListener("change", () => {
       debugDate = dateInput.value || null;
       debugDate ? sessionStorage.setItem("vcm-tarot:debug-date", debugDate) : sessionStorage.removeItem("vcm-tarot:debug-date");
+      location.hash = "#entry"; route(); info();
+    });
+    const cardSel = $("#dbg-card");
+    cardSel.innerHTML = `<option value="">指定なし（通常の抽選）</option>` + tarotData.map((c, i) => `<option value="${i}">${esc(c.id)} ${esc(c.nameJa)}・正位置</option><option value="${i}r">${esc(c.id)} ${esc(c.nameJa)}・逆位置</option>`).join("");
+    cardSel.value = debugCard || "";
+    cardSel.addEventListener("change", () => {
+      debugCard = cardSel.value || null;
+      debugCard ? sessionStorage.setItem("vcm-tarot:debug-card", debugCard) : sessionStorage.removeItem("vcm-tarot:debug-card");
+      const d = load(LS.draws, {}); delete d[todayKey()]; save(LS.draws, d);   // 今日の記録を消して、引くところからやり直せるようにする
       location.hash = "#entry"; route(); info();
     });
     $("#dbg-today").addEventListener("click", () => { debugDate = null; sessionStorage.removeItem("vcm-tarot:debug-date"); dateInput.value = todayKey(); location.hash = "#entry"; route(); info(); });
