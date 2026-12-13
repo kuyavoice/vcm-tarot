@@ -428,6 +428,7 @@
     // 画面が切り替わったら開いているモーダルは閉じる
     dexModal.classList.add("hidden"); $("#share-modal").classList.add("hidden"); zoom.classList.add("hidden"); $("#cele").classList.add("hidden");
     closeMv(false); closeReplay();
+    if (voiceAudio && !voiceAudio.paused) { voiceAudio.pause(); duck(false); }   // 画面を移ったら読み上げは止める（BGMの音量も戻す）
     document.body.style.overflow = "";
     $('[data-nav="dex"]').classList.toggle("text-gold", name === "dex");
     window.scrollTo({ top: 0, behavior: "instant" });
