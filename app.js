@@ -418,8 +418,23 @@
     w.classList.remove("run"); void w.offsetWidth; w.classList.add("run");
     clearTimeout(wipeTimer); wipeTimer = setTimeout(() => w.classList.remove("run"), 660);
   }
+  /* ---------- 日付が変わったら画面を切り替える ----------
+     開いたまま日本時間の0時をまたいだとき、翌日にアプリへ戻ってきたときに、昨日の札のまま残らないようにする */
+  let dayShown = null, dayTimer = 0;   // いまの画面を描いた日付／次の0時のタイマー
+  function checkDay() {
+    if (!dayShown || todayKey() === dayShown) return false;
+    if (currentScreen === "opening" || fanEl.classList.contains("picking")) return false;   // はじまりの画面・オープニング・めくる途中は邪魔しない
+    route();
+    toast("日付が変わりました。新しい一枚を引けます。", 5000);
+    return true;
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkDay(); });
+  addEventListener("pageshow", checkDay);
+  addEventListener("focus", checkDay);
+
   function show(name) {
     rememberScroll();   // 離れる画面で読んでいた位置を控える
+    dayShown = todayKey(); clearTimeout(dayTimer); dayTimer = setTimeout(checkDay, msToNextMidnightJST() + 800);
     // 初回表示と、めくった直後（draw → result。札の余韻を切らない）はワイプしない
     if (booted && currentScreen !== name && !(currentScreen === "draw" && name === "result")) playWipe();
     booted = true;
@@ -813,6 +828,7 @@
   const replayEl = $("#replay");
   let replayToken = 0;
   async function replayReveal() {
+    if (checkDay()) return;
     const key = todayKey();
     if (!load(LS.draws, {})[key]) return;
     const draw = drawFor(key), card = tarotData[draw.card], token = ++replayToken, alive = () => token === replayToken;
@@ -892,7 +908,7 @@
       const ms = msToNextMidnightJST();
       const h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000);
       $("#countdown").textContent = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-      if (ms < 1000 && !(DEBUG && debugDate)) route(); // 日付が変わったら引き直しへ
+      checkDay();   // 日付が変わっていたら引き直しへ
     };
     tick();
     countdownTimer = setInterval(tick, 15000);
@@ -1280,7 +1296,7 @@
   const shareState = { text: "", url: "", intent: "" };
   $("#btn-share").addEventListener("click", async () => {
     const btn = $("#btn-share");
-    if (btn.disabled) return;
+    if (btn.disabled || checkDay()) return;
     const key = todayKey(), draw = drawFor(key), card = tarotData[draw.card];
     const fullText = `${shareState.text}\n${shareState.url}`;
     const canShareFiles = navigator.canShare && navigator.canShare({ files: [new File([new Blob()], "x.png", { type: "image/png" })] });
@@ -1321,7 +1337,7 @@
   document.querySelectorAll(".share-kind").forEach((b) => b.addEventListener("click", () => showShareKind(b.dataset.kind)));
   $("#btn-image").addEventListener("click", async () => {
     const btn = $("#btn-image");
-    if (btn.disabled) return;
+    if (btn.disabled || checkDay()) return;
     btn.disabled = true; btn.textContent = "生成中…";
     try {
       const key = todayKey(), draw = drawFor(key);
