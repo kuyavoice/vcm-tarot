@@ -363,10 +363,10 @@
     snd.ducked = on;
     if (snd.bgm && !snd.muted) fadeTo(snd.bgm, on ? AUDIO.bgmVolume * .3 : AUDIO.bgmVolume, 400);
   }
-  function playVoice(src, next) {
+  function playVoice(src, next, ready) {   // ready＝タップの中で用意しておいた音声（オープニング用）
     if (!src) return;
     voiceAudio?.pause();
-    voiceAudio = new Audio(src);
+    voiceAudio = ready || new Audio(src);
     duck(true);
     voiceAudio.play().catch(() => duck(false));
     voiceAudio.addEventListener("ended", () => {
@@ -1910,13 +1910,25 @@
   /* ---------- オープニング（初回訪問時に1セッション1回。?intro で強制再生） ---------- */
   const opening = $("#opening");
   let opToken = 0, opDone = true;
-  async function typewriter(el, text, token) {
+  const typeWait = (ch) => ch === "\n" ? 320 : (/[、。…]/.test(ch) ? 180 : 45);   // 1文字ごとの間（ms）
+  async function typewriter(el, text, token, pace = 1) {
     el.textContent = "";
     for (const ch of text) {
       if (token !== opToken) return;
       el.textContent += ch;
-      await wait(ch === "\n" ? 320 : (/[、。…]/.test(ch) ? 180 : 45));
+      await wait(typeWait(ch) * pace);
     }
+  }
+  /* オープニングの台詞を読む空夜の声（SITE.greetingVoice.first）。「音あり」で始めたときだけ流す。
+     iPhone はタップの外で新しい音を鳴らせないので、はじまりの画面のタップの中で無音のまま一度再生して用意しておく */
+  let opVoice = null;   // { el, live }  live＝台詞の場面で本当に鳴らし始めた
+  function primeOpVoice() {
+    const src = SITE.greetingVoice && SITE.greetingVoice.first;
+    if (!src) return;
+    const el = new Audio(src); el.preload = "auto"; el.muted = true;
+    const o = opVoice = { el, live: false };
+    const p = el.play();
+    if (p) p.then(() => { if (!o.live) { el.pause(); el.currentTime = 0; el.muted = false; } }).catch(() => { if (!o.live) el.muted = false; });
   }
   function buildOpening() {
     const kbs = [
@@ -1953,7 +1965,20 @@
       await wait(1400);
       dialog.classList.add("on");
       await wait(500);
-      await typewriter($(".txt", dialog), SITE.greeting, token);
+      // 空夜の声（音ありのときだけ）。文字の出る速さは声の長さに合わせる
+      const v = !snd.muted && opVoice ? opVoice.el : null;
+      let pace = 1;
+      if (v) {
+        if (!(v.duration > 0)) await Promise.race([new Promise((res) => { v.addEventListener("loadedmetadata", res, { once: true }); v.addEventListener("error", res, { once: true }); }), wait(1500)]);
+        if (token !== opToken) return;
+        if (v.duration > 0) pace = Math.max(1, Math.min(4, v.duration * 940 / [...SITE.greeting].reduce((ms, ch) => ms + typeWait(ch), 0)));
+        opVoice.live = true; v.muted = false; try { v.currentTime = 0; } catch {}
+        playVoice(SITE.greetingVoice.first, null, v);
+      }
+      await typewriter($(".txt", dialog), SITE.greeting, token, pace);
+      if (token !== opToken) return;
+      // 声が終わるまで待つ（読み込めなかったときは待たない）
+      if (v && v.duration > 0 && !v.paused && !v.ended) await Promise.race([new Promise((res) => { v.addEventListener("ended", res, { once: true }); v.addEventListener("pause", res, { once: true }); }), wait((v.duration - v.currentTime) * 1000 + 800)]);
       if (token !== opToken) return;
       dialog.classList.add("end");
       await wait(1600);
@@ -1963,6 +1988,8 @@
   function endOpening() {
     if (opDone) return;
     opDone = true; opToken++;
+    if (voiceAudio && !voiceAudio.paused) { voiceAudio.pause(); duck(false); }   // スキップしたら声も止める
+    opVoice = null;
     try { sessionStorage.setItem("vcm-tarot:intro", "1"); } catch {}
     document.body.style.overflow = "";
     opening.classList.add("done");
@@ -2001,6 +2028,7 @@
     snd.muted = !withSound; save(LS.bgm, snd.muted); syncBgmButton();
     const a = snd.bgm;
     if (!withSound && a) a.pause();
+    if (withSound) primeOpVoice();   // オープニングの台詞の声を、このタップの中で用意する
     if (withSound && a) {
       a.play().catch(() => {});   // タップの中で再生を始める（ブラウザの制限）
       // 曲が実際に鳴り始めてから絵を出す（最大4秒待つ）。待つ間はボタンに「読み込み中」
