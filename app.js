@@ -418,6 +418,7 @@
     clearTimeout(wipeTimer); wipeTimer = setTimeout(() => w.classList.remove("run"), 660);
   }
   function show(name) {
+    rememberScroll();   // 離れる画面で読んでいた位置を控える
     // 初回表示と、めくった直後（draw → result。札の余韻を切らない）はワイプしない
     if (booted && currentScreen !== name && !(currentScreen === "draw" && name === "result")) playWipe();
     booted = true;
@@ -437,7 +438,29 @@
     if (name === "draw") renderFan();
     if (name === "result") renderResult();
     if (name === "dex") renderDex();
+    restoreScroll();
   }
+
+  /* ---------- 「戻る」で前の画面に戻ったら、読んでいた位置へ戻す ----------
+     履歴の1件ごとに番号（history.state.id）を振り、離れるときのスクロール位置を控える。
+     番号つきの履歴に来た＝「戻る／進む」なので控えた位置へ。番号なし＝新しく開いたので上から */
+  try { history.scrollRestoration = "manual"; } catch {}
+  const SCROLL_KEY = "vcm-tarot:scroll";
+  const scrollMem = (() => { try { return JSON.parse(sessionStorage.getItem(SCROLL_KEY)) || { n: 0, pos: {} }; } catch { return { n: 0, pos: {} }; } })();
+  let entryId = null;   // いま表示している履歴の番号
+  const saveScrollMem = () => { try { sessionStorage.setItem(SCROLL_KEY, JSON.stringify(scrollMem)); } catch {} };
+  function rememberScroll() {
+    if (entryId == null) return;
+    scrollMem.pos[entryId] = Math.round(window.scrollY); saveScrollMem();
+  }
+  function restoreScroll() {
+    const st = history.state || {};
+    let y = 0;
+    if (st.id != null) { entryId = st.id; y = scrollMem.pos[entryId] || 0; }
+    else { entryId = ++scrollMem.n; saveScrollMem(); try { history.replaceState({ ...st, id: entryId }, ""); } catch {} }
+    if (y > 0) { const go = () => window.scrollTo({ top: y, behavior: "instant" }); go(); requestAnimationFrame(go); }
+  }
+  addEventListener("pagehide", rememberScroll);   // 再読み込みでも同じ位置から
   function route() {
     const h = (location.hash || "#entry").slice(1);
     if (h === "draw" && hasDrawnToday()) { location.replace("#result"); return; }
