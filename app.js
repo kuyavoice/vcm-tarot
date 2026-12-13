@@ -40,7 +40,7 @@
   function warnStorage() {
     if (!storageBroken || storageWarned) return;
     storageWarned = true;
-    setTimeout(() => toast("このブラウザでは記録を保存できません。今日の札は見られますが、ページを閉じると図鑑や連続記録は残りません。", 9000), 1200);
+    setTimeout(() => toast("ごめんね、このブラウザだと記録を残せないみたいだ。今日の札は見られるけど、ページを閉じると図鑑や連続記録は消えてしまうよ", 9000), 1200);
   }
 
   /* ---------- 日本時間の日付キー ---------- */
@@ -531,7 +531,7 @@
     if (!dayShown || todayKey() === dayShown) return false;
     if (currentScreen === "opening" || fanEl.classList.contains("picking")) return false;   // はじまりの画面・オープニング・めくる途中は邪魔しない
     route();
-    toast("日付が変わりました。新しい一枚を引けます。", 5000);
+    toast("日付が変わったね。さぁ、新しい一枚を引こうか", 5000);
     return true;
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkDay(); });
@@ -1426,7 +1426,7 @@
   // 共有シートを開けなかったとき: 保存・共有の画面を出す。そこの「共有…」は画像ができているので、押した瞬間に開ける
   async function shareFallback() {
     await openResultShare("wide");
-    toast("画像の用意ができました。「共有…」を押して X を選んでください。", 7000);
+    toast("画像の用意ができたよ。「共有…」を押して、X を選んでね", 7000);
   }
   $("#btn-share").addEventListener("click", async () => {
     const btn = $("#btn-share");
