@@ -7,10 +7,16 @@
 
 ## 開発
 
-静的サイト（HTML / CSS / JS）。ビルド不要。任意の静的サーバーで `index.html` を開く。
+静的サイト（HTML / CSS / JS）。任意の静的サーバーで `index.html` を開く。
 
 ```
 npx serve .
+```
+
+Tailwind CSS はビルド済みの `tailwind.css` を読む。`index.html` / `app.js` / `tarot-data.js` のクラスを足した・変えたら作り直す。
+
+```
+bash scripts/tailwind/build.sh
 ```
 
 札データは `tarot-data.js`。共有ページと OGP 画像はスクリプトで一括生成する。
