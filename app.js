@@ -310,6 +310,10 @@
   const volLocked = (() => { try { const t = new Audio(); t.volume = .5; return t.volume !== .5; } catch { return false; } })();
   const AC = window.AudioContext || window.webkitAudioContext;
   let useGraph = volLocked && !!AC && !!navigator.audioSession && !/[?&]audio=plain(&|$)/.test(location.search);
+  // BGM の音量。iPhone では audio.volume が効かないので、Web Audio の GainNode（a._gain）で作る。
+  // 音量の読み書きは必ずこの2つを通す（a._v に覚えておき、GainNode が付いたらそちらへ反映する）
+  const vol = (a) => a._v ?? a.volume;
+  function setVol(a, v) { a._v = v; if (a._gain) a._gain.gain.value = v; else a.volume = v; }
   async function probe(url) {
     if (url in snd.exists) return snd.exists[url];
     try { const r = await fetch(url, { method: "HEAD", cache: "no-store" }); snd.exists[url] = r.ok; }
@@ -324,11 +328,11 @@
   }
   function fadeTo(audio, target, ms, done) {
     const id = (audio._fade = (audio._fade || 0) + 1);   // 同じ要素に新しいフェードが始まったら、古いほうはやめる（done も呼ばない）
-    const from = audio.volume, start = performance.now();
+    const from = vol(audio), start = performance.now();
     const step = (t) => {
       if (audio._fade !== id) return;
       const k = Math.max(0, Math.min(1, (t - start) / ms));   // 最初のコマは t が start より僅かに前のことがある。負の音量は例外になり、フェードがそこで止まって無音のままになる
-      audio.volume = from + (target - from) * k;
+      setVol(audio, from + (target - from) * k);
       if (k < 1) requestAnimationFrame(step); else done?.();
     };
     requestAnimationFrame(step);
@@ -337,7 +341,7 @@
   function takeBgmEl(url, loop) {
     const a = snd.pool.find((p) => p !== snd.bgm);
     a._use = (a._use || 0) + 1; a._fade = (a._fade || 0) + 1;   // 前の曲のフェードと後始末が残っていたら無効にする
-    a.pause(); a.loop = loop; a.volume = 0; a.onerror = null;
+    a.pause(); a.loop = loop; setVol(a, 0); a.onerror = null;
     a.onended = () => { if (snd.bgm === a) { snd.bgm = null; snd.bgmKey = null; setBgm(currentScreen); } };   // opening が終わったら main へ
     a.src = url;
     return a;
@@ -418,8 +422,22 @@
         snd.ctx = c;
       } catch { useGraph = false; return; }
     }
-    if (snd.ctx.state !== "running") snd.ctx.resume().catch(() => {});
+    if (snd.ctx.state !== "running") snd.ctx.resume().then(attachGains).catch(() => {});
+    else attachGains();
     loadSeBuffers();
+  }
+  // BGM 用の2本を GainNode につなぐ（一度つなぐと外せない）。Web Audio が動いているのを確かめてからつなぐ。
+  // つなぐ前は audio 要素から直に鳴る（iPhone では音量 1 のまま）
+  function attachGains() {
+    if (!snd.ctx || snd.ctx.state !== "running") return;
+    for (const a of snd.pool) {
+      if (a._gain) continue;
+      try {
+        const g = snd.ctx.createGain(); g.gain.value = a._v ?? 1;
+        snd.ctx.createMediaElementSource(a).connect(g); g.connect(snd.ctx.destination);
+        a._gain = g;
+      } catch {}
+    }
   }
   function loadSeBuffers() {
     if (!snd.ctx) return;
@@ -2006,7 +2024,7 @@
     const dateInput = $("#dbg-date");
     const info = () => {
       const d = drawFor(todayKey());
-      $("#dbg-info").textContent = `key=${todayKey()} card=${tarotData[d.card].id} ${d.reversed ? "R" : "U"} ${d.recorded ? "(recorded)" : ""} seed=${getSeed().slice(0, 8)}… / 音: 音量固定=${volLocked ? "はい" : "いいえ"} WebAudio=${useGraph ? (snd.ctx ? snd.ctx.state : "未開始") : "使わない"} BGM要素=${snd.pool.map((a) => (a._ok ? "可" : "未")).join("")} 効果音=${Object.keys(snd.buf).length}`;
+      $("#dbg-info").textContent = `key=${todayKey()} card=${tarotData[d.card].id} ${d.reversed ? "R" : "U"} ${d.recorded ? "(recorded)" : ""} seed=${getSeed().slice(0, 8)}… / 音: 音量固定=${volLocked ? "はい" : "いいえ"} WebAudio=${useGraph ? (snd.ctx ? snd.ctx.state : "未開始") : "使わない"} BGM要素=${snd.pool.map((a) => (a._ok ? "可" : "未") + (a._gain ? a._gain.gain.value.toFixed(2) : "直")).join(" ")} 効果音=${Object.keys(snd.buf).length}`;
     };
     setInterval(info, 1000);
     dateInput.value = todayKey();
