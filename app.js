@@ -850,6 +850,22 @@
     const nav = draw.navigator ? navigators.find((n) => n.name === draw.navigator) || { name: draw.navigator } : null;
     $("#result-date").textContent = key.replace(/-/g, ".") + (DEBUG && debugDate ? " (DEBUG)" : "");
     renderCardDetail($("#result-body"), draw.card, draw.reversed, { navigatorName: nav?.name, special: draw.special, tilt: !reduceMotion });
+    // スマホ: 保存とシェアを札のすぐ下にも置く（本来のボタンは画面2枚ぶん下にあるため。押すと下のボタンと同じ動き）
+    const col = $(".card-view", $("#result-body")).parentElement;
+    col.classList.add("flex-col", "items-center", "gap-4");
+    col.insertAdjacentHTML("beforeend", `
+      <div class="quick-share md:hidden flex justify-center gap-2 w-full">
+        <button type="button" data-go="btn-image" class="clip-tag flex-1 max-w-[9.5rem] min-h-[44px] border border-gold/60 text-gold font-jp font-bold text-xs tracking-widest px-4">保存</button>
+        <button type="button" data-go="btn-share" class="clip-tag flex-1 max-w-[9.5rem] min-h-[44px] border border-white/40 text-white/85 font-jp font-bold text-xs tracking-widest px-4">Xでシェア</button>
+      </div>`);
+    col.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => {
+      const main = $("#" + b.dataset.go);
+      if (main.disabled) return;
+      const label = b.textContent; b.disabled = true; b.textContent = "用意中…";
+      const mo = new MutationObserver(() => { if (!main.disabled) { mo.disconnect(); b.disabled = false; b.textContent = label; } });
+      mo.observe(main, { attributes: true, attributeFilter: ["disabled"] });
+      main.click();
+    }));
     $("#tilt-hint").classList.toggle("hidden", reduceMotion);
     $("#tilt-btn").classList.toggle("hidden", !needsTiltPermission || reduceMotion);
     renderLuck(card, key);
