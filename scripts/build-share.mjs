@@ -42,8 +42,6 @@ for (const card of tarotData) {
   <meta name="twitter:title" content="${esc(title)}">
   <meta name="twitter:description" content="${esc(desc)}">
   <meta name="twitter:image" content="${esc(abs(card.ogImage))}">
-  <link rel="canonical" href="${esc(SITE.url)}">
-  <meta http-equiv="refresh" content="0; url=../">
   <style>html,body{margin:0;background:#060913;color:#fff;font-family:sans-serif}p{padding:2rem;text-align:center;font-size:14px}a{color:#D4AF6A}</style>
 </head>
 <body>
