@@ -298,7 +298,18 @@
     bgm: null, bgmKey: null, bgmUrl: null,
     se: {},            // key → Audio（プリロード）
     ducked: false,
+    // BGM は2本の要素を使い回す（曲ごとに新しく作らない）。iPhone は「タップの中で一度鳴らした要素」しか
+    // タップの外で鳴らせないので、最初のタップで2本とも鳴らせる状態にしておく（下の onGesture）
+    pool: [new Audio(), new Audio()],
+    ctx: null, seGain: null, buf: {}, bufWait: {},   // iPhone 用（useGraph）: 効果音は Web Audio で鳴らす
   };
+  snd.pool.forEach((a) => { a.preload = "auto"; });
+  // iPhone は audio.volume を変えられない（常に 1）。その端末でだけ Web Audio を使う（ほかの端末はこれまでどおり）。
+  // Web Audio は消音スイッチで止まるので、止まらない設定（audioSession）ができる iOS 16.4 以降に限る。
+  // URL に ?audio=plain を付けると使わない（実機での聞き比べ用）
+  const volLocked = (() => { try { const t = new Audio(); t.volume = .5; return t.volume !== .5; } catch { return false; } })();
+  const AC = window.AudioContext || window.webkitAudioContext;
+  let useGraph = volLocked && !!AC && !!navigator.audioSession && !/[?&]audio=plain(&|$)/.test(location.search);
   async function probe(url) {
     if (url in snd.exists) return snd.exists[url];
     try { const r = await fetch(url, { method: "HEAD", cache: "no-store" }); snd.exists[url] = r.ok; }
@@ -312,22 +323,32 @@
     return snd.exists[url] ? { key: want, url } : (snd.exists[AUDIO.bgm.main] ? { key: "main", url: AUDIO.bgm.main } : null);
   }
   function fadeTo(audio, target, ms, done) {
+    const id = (audio._fade = (audio._fade || 0) + 1);   // 同じ要素に新しいフェードが始まったら、古いほうはやめる（done も呼ばない）
     const from = audio.volume, start = performance.now();
     const step = (t) => {
+      if (audio._fade !== id) return;
       const k = Math.min(1, (t - start) / ms);
       audio.volume = from + (target - from) * k;
       if (k < 1) requestAnimationFrame(step); else done?.();
     };
     requestAnimationFrame(step);
   }
+  // 使っていないほうの要素を、次の曲用に用意する
+  function takeBgmEl(url, loop) {
+    const a = snd.pool.find((p) => p !== snd.bgm);
+    a._use = (a._use || 0) + 1; a._fade = (a._fade || 0) + 1;   // 前の曲のフェードと後始末が残っていたら無効にする
+    a.pause(); a.loop = loop; a.volume = 0; a.onerror = null;
+    a.onended = () => { if (snd.bgm === a) { snd.bgm = null; snd.bgmKey = null; setBgm(currentScreen); } };   // opening が終わったら main へ
+    a.src = url;
+    return a;
+  }
   function setBgm(screen) {
     const next = bgmFor(screen);
     if (!next) return;
     if (snd.bgm && snd.bgmKey === next.key) return;
     const old = snd.bgm;
-    if (old) fadeTo(old, 0, 600, () => { old.pause(); old.src = ""; });
-    const a = new Audio(next.url); a.loop = next.key !== "opening"; a.volume = 0;
-    a.addEventListener("ended", () => { if (snd.bgm === a) { snd.bgm = null; snd.bgmKey = null; setBgm(currentScreen); } }); // opening が終わったら main へ
+    if (old) fadeTo(old, 0, 600, () => { old.pause(); old.removeAttribute("src"); old.load(); });
+    const a = takeBgmEl(next.url, next.key !== "opening");
     snd.bgm = a; snd.bgmKey = next.key; snd.bgmUrl = next.url;
     if (snd.unlocked && !snd.muted) { a.play().catch(() => {}); fadeTo(a, snd.ducked ? AUDIO.bgmVolume * .3 : AUDIO.bgmVolume, 800); }
   }
@@ -347,6 +368,10 @@
   });
   function playSe(key) {
     const url = AUDIO.se[key]; if (!url || !snd.exists[url] || snd.muted || !snd.unlocked) return;
+    if (snd.buf[key] && snd.ctx.state === "running") {   // iPhone: タップの外（めくれた後・図鑑に載った時など）でも鳴る
+      const s = snd.ctx.createBufferSource(); s.buffer = snd.buf[key]; s.connect(snd.seGain); s.start();
+      return;
+    }
     const base = snd.se[key] || (snd.se[key] = new Audio(url));
     const a = base.cloneNode(); a.volume = AUDIO.seVolume; a.play().catch(() => {});
   }
@@ -355,12 +380,58 @@
     if (snd.unlocked) return;
     snd.unlocked = true;
     if (snd.bgm && !snd.muted) { snd.bgm.play().catch(() => {}); fadeTo(snd.bgm, AUDIO.bgmVolume, 800); }
-    Object.keys(AUDIO.se).forEach((k) => { const u = AUDIO.se[k]; if (snd.exists[u] && !snd.se[k]) { snd.se[k] = new Audio(u); snd.se[k].preload = "auto"; } });
+    if (!useGraph) Object.keys(AUDIO.se).forEach((k) => { const u = AUDIO.se[k]; if (snd.exists[u] && !snd.se[k]) { snd.se[k] = new Audio(u); snd.se[k].preload = "auto"; } });
   }
-  addEventListener("pointerdown", unlockAudio, { once: true, capture: true });
-  addEventListener("keydown", unlockAudio, { once: true, capture: true });
+  /* iPhone 向け。iPhone は、タップ（click / touchend / keydown）の中で一度鳴らした要素しか、タップの外で鳴らせない。
+     pointerdown はタップと認められないので、上の unlockAudio の再生は iPhone では通らないことがある。
+     そこで、タップのたびに次のことをする（済んだものは何もしない）:
+       ・BGM 用の2本のうち、鳴っているべきなのに止まっているほうを鳴らし直す
+       ・使っていないほうは、無音の音を一瞬だけ鳴らして「鳴らせる要素」にしておく（画面を変えたときの曲の切り替えのため）
+       ・効果音用の Web Audio を動かす（useGraph のときだけ） */
+  const SILENT = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+  function onGesture(e) {
+    unlockAudio();
+    if (e.type === "pointerdown") return;
+    if (useGraph) graphGesture();
+    for (const a of snd.pool) {
+      if (a._ok) continue;
+      if (!a.paused) { a._ok = true; continue; }   // 鳴っている＝もう鳴らせる要素
+      if (a === snd.bgm) {
+        if (snd.muted || mvOpen || gateOpen) continue;   // はじまりの画面では、ボタンを押すまで鳴らさない
+        fadeTo(a, snd.ducked ? AUDIO.bgmVolume * .3 : AUDIO.bgmVolume, 800);
+        a.play().then(() => { a._ok = true; }).catch(() => {});
+      } else {
+        const use = a._use;
+        a.src = SILENT;
+        a.play().then(() => { a._ok = true; if (a._use === use && a !== snd.bgm) { a.pause(); a.removeAttribute("src"); a.load(); } }).catch(() => {});
+      }
+    }
+  }
+  for (const ev of ["pointerdown", "keydown", "touchend", "click"]) addEventListener(ev, onGesture, { capture: true, passive: true });
+  // iPhone の効果音: Web Audio に読み込んでおけば、タップの外でも鳴らせる（audio 要素は1回ごとに作るので、タップの外では鳴らない）
+  function graphGesture() {
+    if (!snd.ctx) {
+      try { navigator.audioSession.type = "playback"; } catch {}   // 消音スイッチでも鳴る（audio 要素と同じ扱いにする）
+      try {
+        const c = new AC();
+        snd.seGain = c.createGain(); snd.seGain.gain.value = AUDIO.seVolume; snd.seGain.connect(c.destination);
+        snd.ctx = c;
+      } catch { useGraph = false; return; }
+    }
+    if (snd.ctx.state !== "running") snd.ctx.resume().catch(() => {});
+    loadSeBuffers();
+  }
+  function loadSeBuffers() {
+    if (!snd.ctx) return;
+    Object.keys(AUDIO.se).forEach((k) => {
+      const u = AUDIO.se[k];
+      if (!snd.exists[u] || snd.buf[k] || snd.bufWait[k]) return;
+      snd.bufWait[k] = fetch(u).then((r) => r.arrayBuffer()).then((ab) => new Promise((res, rej) => snd.ctx.decodeAudioData(ab, res, rej))).then((b) => { snd.buf[k] = b; }).catch(() => {});
+    });
+  }
   // タブが隠れたら止め、戻ったら再開
   document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && snd.ctx && snd.ctx.state !== "running") snd.ctx.resume().catch(() => {});
     if (!snd.bgm || snd.muted) return;
     if (document.hidden) snd.bgm.pause(); else if (!mvOpen) snd.bgm.play().catch(() => {});
   });
@@ -370,6 +441,7 @@
     await Promise.all([...Object.values(AUDIO.bgm), ...Object.values(AUDIO.se)].map(probe));
     syncBgmButton();
     setBgm(currentScreen);
+    loadSeBuffers();   // 存在確認より先にタップされていたとき用
   })();
 
   /* ---------- ボイス（§10）。再生中は BGM を下げる ---------- */
@@ -381,13 +453,15 @@
   function playVoice(src, next, ready) {   // ready＝タップの中で用意しておいた音声（オープニング用）
     if (!src) return;
     voiceAudio?.pause();
-    voiceAudio = ready || new Audio(src);
+    const v = voiceAudio = ready || new Audio(src);
     duck(true);
-    voiceAudio.play().catch(() => duck(false));
-    voiceAudio.addEventListener("ended", () => {
-      if (next) { voiceAudio = new Audio(next); voiceAudio.play().catch(() => duck(false)); voiceAudio.addEventListener("ended", () => duck(false), { once: true }); }
-      else duck(false);
-    }, { once: true });
+    v.play().catch(() => duck(false));
+    // 続きの声（next）も同じ要素で鳴らす。新しい要素だと、iPhone ではタップの外になって鳴らない
+    let rest = next;
+    v.addEventListener("ended", function onEnd() {
+      if (rest) { const n = rest; rest = null; v.src = n; v.play().catch(() => duck(false)); }
+      else { v.removeEventListener("ended", onEnd); duck(false); }
+    });
   }
   // AI音声の表記はボイスが1本でも設定されていれば表示
   if (tarotData.some((c) => c.upright.voice || c.reversed.voice || c.charVoice) || SITE.greetingVoice || extraCard.voice) $("#ai-voice-note").classList.remove("hidden");
@@ -1932,8 +2006,9 @@
     const dateInput = $("#dbg-date");
     const info = () => {
       const d = drawFor(todayKey());
-      $("#dbg-info").textContent = `key=${todayKey()} card=${tarotData[d.card].id} ${d.reversed ? "R" : "U"} ${d.recorded ? "(recorded)" : ""} seed=${getSeed().slice(0, 8)}…`;
+      $("#dbg-info").textContent = `key=${todayKey()} card=${tarotData[d.card].id} ${d.reversed ? "R" : "U"} ${d.recorded ? "(recorded)" : ""} seed=${getSeed().slice(0, 8)}… / 音: 音量固定=${volLocked ? "はい" : "いいえ"} WebAudio=${useGraph ? (snd.ctx ? snd.ctx.state : "未開始") : "使わない"} BGM要素=${snd.pool.map((a) => (a._ok ? "可" : "未")).join("")} 効果音=${Object.keys(snd.buf).length}`;
     };
+    setInterval(info, 1000);
     dateInput.value = todayKey();
     dateInput.addEventListener("change", () => {
       debugDate = dateInput.value || null;
@@ -2065,9 +2140,8 @@
     currentScreen = "opening";
     // オープニング曲は、この画面が出た瞬間から読み込み始める（ほかの音の存在確認を待たない）。
     // 以前は確認が済んでから読み始めていたため、回線が遅いと曲が鳴らないままオープニングが進んだ
-    const a = new Audio(AUDIO.bgm.opening); a.preload = "auto"; a.loop = false; a.volume = 0;
-    a.addEventListener("ended", () => { if (snd.bgm === a) { snd.bgm = null; snd.bgmKey = null; setBgm(currentScreen); } });
-    a.addEventListener("error", () => { if (snd.bgm === a) { snd.bgm = null; snd.bgmKey = null; } });   // 曲が無いときはメインへ任せる
+    const a = takeBgmEl(AUDIO.bgm.opening, false);
+    a.onerror = () => { if (snd.bgm === a) { snd.bgm = null; snd.bgmKey = null; } };   // 曲が無いときはメインへ任せる
     snd.bgm = a; snd.bgmKey = "opening"; snd.bgmUrl = AUDIO.bgm.opening; a.load();
     requestAnimationFrame(() => $("#gate-on").focus({ preventScroll: true }));
   }
