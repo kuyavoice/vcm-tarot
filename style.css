@@ -555,3 +555,19 @@ body.full-moon .kv-glow { filter: brightness(1.3); }
 /* ---------- キーボード操作の見える目印（a11y）: マウス・タップでは出ない ---------- */
 :focus-visible { outline: 2px solid #D4AF6A; outline-offset: 2px; }
 .tcard:focus-visible, .day.drawn:focus-visible { outline-offset: 3px; }
+
+/* ============ スマホの操作性（2026-12-13） ============ */
+/* 押し場所を 44px 以上に。見た目はそのまま、透明な当たり判定だけを外へ広げる */
+.tap-more, .pos-help, a.chip, #btn-replay, #tilt-btn, #a2hs-btn, .day.drawn { position: relative; }
+.tap-more::after, .pos-help::after, a.chip::after, #btn-replay::after, #tilt-btn::after, #a2hs-btn::after, #greeting-voice::after, #opening-skip::after, .day.drawn::after { content: ""; position: absolute; }
+.tap-more::after { inset: -14px -10px; }
+.pos-help::after { inset: -11px; }
+a.chip::after { inset: -7px 0; }
+#btn-replay::after { inset: -6px 0 -8px; }
+#tilt-btn::after { inset: -14px 0 -4px; }
+#a2hs-btn::after { inset: -7px 0; }
+#greeting-voice::after { inset: -20px -6px 0; }
+#opening-skip::after { inset: -8px -6px; }
+.day.drawn::after { inset: 0 -2px; }
+/* 斜めカットのボタンは枠の外に当たり判定を出せない（clip-path で切れる）ので、実寸を 44px に */
+.voice-play, .extra-voice, .dex-side, .share-kind, #cele-close, #btn-chart { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
