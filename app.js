@@ -1413,11 +1413,14 @@
   // スマホ・タブレットかどうか。PC（Windows など）にも共有シートはあるが、そこに X は出てこない。
   // だから共有シートを使うのはスマホだけにして、PC は「画像をコピーして投稿画面を開く」ほうへ回す
   const isPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) || !!(navigator.userAgentData && navigator.userAgentData.mobile);
-  const shareViaSheet = () => isPhone() && canShareFiles();
+  // 「画像を共有できるか」の事前判定（canShare）が「できない」と答えても、共有そのもの（share）があれば、まず試す。
+  // 作者の Android の Chrome で、共有シートが出ずに投稿画面が直接開いた（＝事前判定が外れた疑い）ため
+  const shareViaSheet = () => isPhone() && (canShareFiles() || typeof navigator.share === "function");
   /* 「Xでシェア」用の横長画像は、前もって作っておく。
      iPhone は、タップしてから時間が空くと共有シート（navigator.share）を開かせてくれない。
      画像を作ってから開くと間に合わず、代わりの window.open も同じ理由で止められて「押しても何も起きない」になる。
      できていれば、タップした瞬間にそのまま開く */
+  let lastShareError = "";   // ?debug=1 の表示用
   let widePre = null, widePreTimer = 0;   // widePre = { id, blob, promise }
   function wideFor(card, reversed, key) {
     const id = `${key}/${card.id}/${reversed ? "r" : "u"}`;
@@ -1444,15 +1447,19 @@
         // スマホ: 共有シートから X を選ぶと画像＋本文が入る
         const pre = wideFor(card, draw.reversed, key);
         const send = (blob) => navigator.share({ files: [new File([blob], `kuya-tarot_${key}.png`, { type: "image/png" })], text: fullText });
-        try { await send(pre.blob || await pre.promise); }   // できていれば、ここまで待ちなし＝タップの中で開く
-        catch (e) { if (e && e.name !== "AbortError") await shareFallback(); }
-        return;
+        try { await send(pre.blob || await pre.promise); return; }   // できていれば、ここまで待ちなし＝タップの中で開く
+        catch (e) {
+          lastShareError = e ? `${e.name}: ${e.message}` : "不明";
+          if (e && e.name === "AbortError") return;                    // 自分で閉じた
+          if (canShareFiles()) { await shareFallback(); return; }      // 画像は送れるはず → 保存・共有の画面から
+          // 画像の共有に対応していなかった → 下の「本文とリンクだけ」へ
+        }
       }
       if (isPhone()) {
         // スマホだが、画像を共有できないブラウザ（アプリ内ブラウザなど）: 本文とリンクだけで投稿画面を開く。
         // 「Ctrl+V で貼る」という PC 向けの案内は出さない
-        window.open(shareState.intent, "_blank", "noopener");
-        toast("このブラウザだと、画像を一緒に送れないみたいだ。画像を付けたいときは「結果カードを保存」を使ってね", 8000);
+        const w = window.open(shareState.intent, "_blank", "noopener");
+        toast(`このブラウザだと、画像を一緒に送れないみたいだ。画像を付けたいときは「結果カードを保存」を使ってね${w ? "" : `<br><a class="text-accent underline" href="${esc(shareState.intent)}" target="_blank" rel="noopener">投稿画面を開く ↗</a>`}`, 9000);
         return;
       }
       if (navigator.clipboard && window.ClipboardItem && isSecureContext) {
@@ -2060,7 +2067,7 @@
     const dateInput = $("#dbg-date");
     const info = () => {
       const d = drawFor(todayKey());
-      $("#dbg-info").textContent = `key=${todayKey()} card=${tarotData[d.card].id} ${d.reversed ? "R" : "U"} ${d.recorded ? "(recorded)" : ""} seed=${getSeed().slice(0, 8)}… / 音: 音量固定=${volLocked ? "はい" : "いいえ"} WebAudio=${useGraph ? (snd.ctx ? snd.ctx.state : "未開始") : "使わない"} BGM要素=${snd.pool.map((a) => (a._ok ? "可" : "未") + (a._gain ? a._gain.gain.value.toFixed(2) : "直")).join(" ")} 効果音=${Object.keys(snd.buf).length}`;
+      $("#dbg-info").textContent = `key=${todayKey()} card=${tarotData[d.card].id} ${d.reversed ? "R" : "U"} ${d.recorded ? "(recorded)" : ""} seed=${getSeed().slice(0, 8)}… / 音: 音量固定=${volLocked ? "はい" : "いいえ"} WebAudio=${useGraph ? (snd.ctx ? snd.ctx.state : "未開始") : "使わない"} BGM要素=${snd.pool.map((a) => (a._ok ? "可" : "未") + (a._gain ? a._gain.gain.value.toFixed(2) : "直")).join(" ")} 効果音=${Object.keys(snd.buf).length} / 共有: share=${typeof navigator.share === "function" ? "有" : "無"} canShare=${typeof navigator.canShare === "function" ? "有" : "無"} 画像=${canShareFiles() ? "可" : "不可"} スマホ判定=${isPhone() ? "はい" : "いいえ"} 安全な接続=${isSecureContext ? "はい" : "いいえ"}${lastShareError ? ` 直近の失敗=${lastShareError}` : ""}`;
     };
     setInterval(info, 1000);
     dateInput.value = todayKey();
