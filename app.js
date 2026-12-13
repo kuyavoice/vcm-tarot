@@ -240,9 +240,9 @@
     zoomBody.innerHTML = `<div class="card-view ${reversed ? "is-reversed" : ""} relative">${cardMarkup(card, { faceUp: true })}</div>`;
     resetZoom();
     zoom.classList.remove("hidden");
-    modalOpened(zoom, "#zoom-close");
+    modalOpened(zoom, "#zoom-close"); ovOpened(zoom, closeZoom);
   }
-  function closeZoom() { zoom.classList.add("hidden"); zoomBody.innerHTML = ""; resetZoom(); modalClosed(); }
+  function closeZoom() { zoom.classList.add("hidden"); zoomBody.innerHTML = ""; resetZoom(); modalClosed(); ovClosed(zoom); }
   $("#zoom-close").addEventListener("click", closeZoom);
   zoom.addEventListener("click", (e) => { if (e.target === zoom && !zs.moved) closeZoom(); });
   zoom.addEventListener("wheel", (e) => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
@@ -427,6 +427,7 @@
     if (currentScreen !== name) playSe("ui");
     currentScreen = name; setBgm(name);
     // 画面が切り替わったら開いているモーダルは閉じる
+    overlays.length = 0;   // 「戻る」用に積んだ分は捨てる（ここでは履歴を触らない）
     dexModal.classList.add("hidden"); $("#share-modal").classList.add("hidden"); zoom.classList.add("hidden"); $("#cele").classList.add("hidden");
     closeMv(false); closeReplay();
     if (voiceAudio && !voiceAudio.paused) { voiceAudio.pause(); duck(false); }   // 画面を移ったら読み上げは止める（BGMの音量も戻す）
@@ -461,6 +462,30 @@
     if (y > 0) { const go = () => window.scrollTo({ top: y, behavior: "instant" }); go(); requestAnimationFrame(go); }
   }
   addEventListener("pagehide", rememberScroll);   // 再読み込みでも同じ位置から
+
+  /* ---------- 「戻る」で、重ねた画面（詳細・拡大・MV・保存・祝福・めくり直し）を閉じる ----------
+     開くときに履歴を1つ積み、「戻る」が来たら閉じるだけにする（前の画面までは戻らない）。
+     ✕・背景・Esc で閉じたときは、積んだ1つを自分で戻して帳尻を合わせる */
+  const overlays = [];   // 開いている順（拡大は図鑑の詳細の上に重なる）
+  let ovSkip = 0;        // 自分で history.back() した回数（その popstate では何もしない）
+  function ovOpened(el, close) {
+    if (overlays.some((o) => o.el === el)) return;
+    overlays.push({ el, close });
+    try { history.pushState({ ov: overlays.length, id: entryId }, ""); } catch {}
+  }
+  function ovClosed(el) {
+    const i = overlays.findIndex((o) => o.el === el);
+    if (i < 0) return;   // 「戻る」や画面切替で閉じたときは、積んだ分がもう無い
+    overlays.splice(i, 1);
+    ovSkip++; history.back();
+  }
+  addEventListener("popstate", (e) => {
+    if (ovSkip > 0) { ovSkip--; return; }
+    const depth = (e.state && e.state.ov) || 0;
+    while (overlays.length > depth) overlays.pop().close();
+  });
+  // 重ねた画面を開いたまま再読み込みした場合は、積んだ分を戻しておく
+  if (history.state && history.state.ov) { ovSkip++; history.go(-history.state.ov); }
   function route() {
     const h = (location.hash || "#entry").slice(1);
     if (h === "draw" && hasDrawnToday()) { location.replace("#result"); return; }
@@ -776,7 +801,7 @@
     if (!load(LS.draws, {})[key]) return;
     const draw = drawFor(key), card = tarotData[draw.card], token = ++replayToken, alive = () => token === replayToken;
     replayEl.innerHTML = `<div class="replay-card">${cardMarkup(card, { faceUp: false })}</div>`;
-    replayEl.classList.remove("hidden");
+    replayEl.classList.remove("hidden"); ovOpened(replayEl, closeReplay);
     const tc = $(".tcard", replayEl);
     playSe("pick");
     await wait(650); if (!alive()) return;
@@ -796,7 +821,7 @@
   }
   function closeReplay() {
     if (replayEl.classList.contains("hidden")) return;
-    replayToken++; replayEl.classList.add("hidden"); replayEl.innerHTML = "";
+    replayToken++; replayEl.classList.add("hidden"); replayEl.innerHTML = ""; ovClosed(replayEl);
     if (!reduceMotion && currentScreen === "result") enableTilt($("#result-body .tcard"));   // 傾きの光を結果の札へ戻す
   }
   $("#btn-replay").addEventListener("click", replayReveal);
@@ -999,19 +1024,25 @@
   }
   const mvModal = $("#mv-modal");
   let mvOpen = false;
+  // iframe は毎回作り直して差し替える（src を書き換えるとブラウザの履歴が増え、「戻る」が1回ぶん空振りするため）
+  function setMvFrame(src) {
+    const old = $("#mv-frame"), f = old.cloneNode(false);
+    if (src) f.src = src; else f.removeAttribute("src");
+    old.replaceWith(f);
+  }
   function openMv(url, title) {
     const vid = ytVideoId(url);
     if (!vid) { window.open(url, "_blank", "noopener"); return; }   // 動画IDが取れないURLは外部リンクへ
     $("#mv-title").textContent = title; $("#mv-ext").href = url;
-    $("#mv-frame").src = `https://www.youtube-nocookie.com/embed/${vid}?autoplay=1&rel=0`;
-    mvModal.classList.remove("hidden"); mvOpen = true;
+    setMvFrame(`https://www.youtube-nocookie.com/embed/${vid}?autoplay=1&rel=0`);
+    mvModal.classList.remove("hidden"); mvOpen = true; ovOpened(mvModal, closeMv);
     if (snd.bgm && !snd.muted) fadeTo(snd.bgm, 0, 300, () => { if (mvOpen) snd.bgm?.pause(); });   // MV中はBGMを止める
     modalOpened(mvModal, "#mv-close");
   }
   // restore=false は画面切替時（フォーカスを戻さない）
   function closeMv(restore = true) {
     if (!mvOpen) return;
-    mvOpen = false; mvModal.classList.add("hidden"); $("#mv-frame").src = "";
+    mvOpen = false; mvModal.classList.add("hidden"); setMvFrame(""); ovClosed(mvModal);
     if (snd.bgm && !snd.muted && snd.unlocked) { snd.bgm.play().catch(() => {}); fadeTo(snd.bgm, snd.ducked ? AUDIO.bgmVolume * .3 : AUDIO.bgmVolume, 500); }
     if (restore) modalClosed();
   }
@@ -1269,7 +1300,7 @@
       setShareMode("result");
       showShareKind("tall");
       $("#share-modal").classList.remove("hidden");
-      modalOpened($("#share-modal"), "#share-close");
+      modalOpened($("#share-modal"), "#share-close"); ovOpened($("#share-modal"), closeShare);
     } finally { btn.disabled = false; btn.textContent = "結果カードを保存"; }
   });
   $("#share-native").addEventListener("click", () => {
@@ -1386,7 +1417,7 @@
       const file = new File([chartBlob], chartShare.name, { type: "image/png" });
       $("#share-native").classList.toggle("hidden", !(navigator.canShare && navigator.canShare({ files: [file] })));
       $("#share-modal").classList.remove("hidden");
-      modalOpened($("#share-modal"), "#share-close");
+      modalOpened($("#share-modal"), "#share-close"); ovOpened($("#share-modal"), closeShare);
     } finally { btn.disabled = false; btn.textContent = label; }
   });
   // 星図を X へ（結果カードの「Xでシェア」と同じ流れ: スマホ＝共有シート／PC＝画像をコピーして投稿画面へ）
@@ -1409,7 +1440,7 @@
     window.open(chartShare.intent, "_blank", "noopener");
     toast("この環境では画像を自動で付けられません。「画像を保存」した画像を投稿に添付してください。", 7000);
   });
-  const closeShare = () => { $("#share-modal").classList.add("hidden"); modalClosed(); };
+  const closeShare = () => { $("#share-modal").classList.add("hidden"); modalClosed(); ovClosed($("#share-modal")); };
   $("#share-close").addEventListener("click", closeShare);
   $("#share-modal").addEventListener("click", (e) => { if (e.target === $("#share-modal") || e.target === $("#share-modal").firstElementChild) closeShare(); });
 
@@ -1557,13 +1588,13 @@
     $("#cele-label").textContent = c.label; $("#cele-rank").textContent = c.rank; $("#cele-sub").textContent = c.sub; $("#cele-msg").textContent = c.msg;
     $("#cele-emblem").innerHTML = rankEmblemSvg(c.level ?? 0);
     $("#cele").classList.remove("hidden"); playSe("celebrate");
-    modalOpened($("#cele"), "#cele-close");
+    modalOpened($("#cele"), "#cele-close"); ovOpened($("#cele"), closeCelebration);
     const box = $(".cele-box"); box.style.animation = "none"; void box.offsetWidth; box.style.animation = "";
     setTimeout(() => burst(innerWidth / 2, innerHeight / 2, 140, 2.2), 250);
     setTimeout(() => burst(innerWidth / 2 - 120, innerHeight / 2 - 60, 60, 2), 650);
     setTimeout(() => burst(innerWidth / 2 + 120, innerHeight / 2 - 60, 60, 2), 900);
   }
-  const closeCelebration = () => { $("#cele").classList.add("hidden"); modalClosed(); tryDexReveal(); };
+  const closeCelebration = () => { $("#cele").classList.add("hidden"); modalClosed(); ovClosed($("#cele")); tryDexReveal(); };
   $("#cele-close").addEventListener("click", closeCelebration);
   $("#cele").addEventListener("click", (e) => { if (e.target === $("#cele")) closeCelebration(); });
 
@@ -1754,9 +1785,9 @@
     paint();
     dexModal.classList.remove("hidden");
     document.body.style.overflow = "hidden";
-    modalOpened(dexModal, "#dex-modal-close");
+    modalOpened(dexModal, "#dex-modal-close"); ovOpened(dexModal, closeDexModal);
   }
-  function closeDexModal() { dexModal.classList.add("hidden"); document.body.style.overflow = ""; modalClosed(); tryDexReveal(); }
+  function closeDexModal() { dexModal.classList.add("hidden"); document.body.style.overflow = ""; modalClosed(); ovClosed(dexModal); tryDexReveal(); }
   $("#dex-modal-close").addEventListener("click", closeDexModal);
   dexModal.addEventListener("click", (e) => { if (e.target === dexModal || e.target === dexModal.firstElementChild) closeDexModal(); });
   document.addEventListener("keydown", (e) => {
