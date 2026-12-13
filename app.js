@@ -1016,7 +1016,7 @@
     shareState.intent = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(shareUrl)}`;
     // 「Xでシェア」用の画像を、めくる演出が落ち着いたころに裏で作っておく（共有シートを使う端末だけ。理由は wideFor のコメント）
     clearTimeout(widePreTimer);
-    widePreTimer = setTimeout(() => { if (currentScreen === "result" && key === todayKey() && canShareFiles()) wideFor(card, draw.reversed, key); }, 3000);
+    widePreTimer = setTimeout(() => { if (currentScreen === "result" && key === todayKey() && shareViaSheet()) wideFor(card, draw.reversed, key); }, 3000);
 
     // カウントダウン
     const tick = () => {
@@ -1410,6 +1410,10 @@
   /* ---------- Xでシェア（画像つき）。スマホ＝共有シート／PC＝画像をコピーして投稿画面へ ---------- */
   const shareState = { text: "", url: "", intent: "" };
   const canShareFiles = () => !!(navigator.canShare && navigator.canShare({ files: [new File([new Blob()], "x.png", { type: "image/png" })] }));
+  // スマホ・タブレットかどうか。PC（Windows など）にも共有シートはあるが、そこに X は出てこない。
+  // だから共有シートを使うのはスマホだけにして、PC は「画像をコピーして投稿画面を開く」ほうへ回す
+  const isPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) || !!(navigator.userAgentData && navigator.userAgentData.mobile);
+  const shareViaSheet = () => isPhone() && canShareFiles();
   /* 「Xでシェア」用の横長画像は、前もって作っておく。
      iPhone は、タップしてから時間が空くと共有シート（navigator.share）を開かせてくれない。
      画像を作ってから開くと間に合わず、代わりの window.open も同じ理由で止められて「押しても何も起きない」になる。
@@ -1433,7 +1437,7 @@
     if (btn.disabled || checkDay()) return;
     const key = todayKey(), draw = drawFor(key), card = tarotData[draw.card];
     const fullText = `${shareState.text}\n${shareState.url}`;
-    const viaSheet = canShareFiles();
+    const viaSheet = shareViaSheet();
     btn.disabled = true; const label = btn.textContent; btn.textContent = "画像を用意中…";
     try {
       if (viaSheet) {
