@@ -23,15 +23,29 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const wait = (ms) => new Promise((r) => setTimeout(r, reduceMotion ? Math.min(ms, 120) : ms));
 
+  // 端末に書き込めなかった値は、このページを開いている間だけ mem に覚えておく
+  // （以前は黙って捨てていたので、札を選んでも「まだ引いていない」扱いになり、引く画面に戻され続けた）
+  const mem = {};
+  let storageBroken = false, storageWarned = false;
   const load = (key, fallback) => {
-    try { const v = localStorage.getItem(key); return v == null ? fallback : JSON.parse(v); }
+    try { const v = key in mem ? mem[key] : localStorage.getItem(key); return v == null ? fallback : JSON.parse(v); }
     catch { return fallback; }
   };
-  const save = (key, val) => { try { localStorage.setItem(key, JSON.stringify(val)); } catch { /* private mode etc. */ } };
+  const save = (key, val) => {
+    const s = JSON.stringify(val);
+    try { localStorage.setItem(key, s); delete mem[key]; }
+    catch { mem[key] = s; storageBroken = true; }
+  };
+  // 結果画面・図鑑で一度だけ知らせる
+  function warnStorage() {
+    if (!storageBroken || storageWarned) return;
+    storageWarned = true;
+    setTimeout(() => toast("このブラウザでは記録を保存できません。今日の札は見られますが、ページを閉じると図鑑や連続記録は残りません。", 9000), 1200);
+  }
 
   /* ---------- 日本時間の日付キー ---------- */
   const JST_MS = 9 * 60 * 60 * 1000;
-  let debugDate = sessionStorage.getItem("vcm-tarot:debug-date") || null;
+  let debugDate = (() => { try { return sessionStorage.getItem("vcm-tarot:debug-date"); } catch { return null; } })() || null;
   function jstDateKey(ms = Date.now()) {
     return new Date(ms + JST_MS).toISOString().slice(0, 10);
   }
@@ -573,7 +587,7 @@
     const bface = $("#bday-face"), bsrc = isBday && bday.name ? faceUrl(bday.name) : "";
     bface.classList.toggle("hidden", !bsrc);
     if (bsrc && bface.getAttribute("src") !== bsrc) bface.src = bsrc;
-    if (isBday && !sessionStorage.getItem("vcm-tarot:bday")) {   // 祝いの粒子は1セッションに一度（オープニング中は次の機会に）
+    if (isBday && !(() => { try { return sessionStorage.getItem("vcm-tarot:bday"); } catch { return "1"; } })()) {   // 祝いの粒子は1セッションに一度（オープニング中は次の機会に）
       setTimeout(() => {
         if (currentScreen !== "entry" || !$("#opening").classList.contains("hidden")) return;
         const r = $("#greeting").getBoundingClientRect();
@@ -895,6 +909,7 @@
     const moon = moonOf(key);
     $("#result-moon").innerHTML = `<span class="ico">${moonSvg(moon.age)}</span>今夜の月 ── ${moon.name}`;
     if (newlyRegistered) { newlyRegistered = false; setTimeout(() => playSe("register"), 500); }
+    warnStorage();
 
     // Xシェア（§6）
     const shareUrl = `${SITE.url}share/${card.id}.html`;
@@ -1499,6 +1514,7 @@
 
   /* ---------- DEX（図鑑・§5） ---------- */
   function renderDex() {
+    warnStorage();
     const dex = load(LS.dex, {});
     const count = Object.keys(dex).filter((k) => /^\d\d-[ur]$/.test(k)).length;
     $("#dex-count").textContent = count;
@@ -1922,7 +1938,7 @@
     });
     $("#dbg-reset").addEventListener("click", () => {
       if (!confirm("シード・記録・図鑑をすべて消します。よろしいですか？")) return;
-      Object.values(LS).forEach((k) => localStorage.removeItem(k));
+      Object.values(LS).forEach((k) => { delete mem[k]; try { localStorage.removeItem(k); } catch {} });
       location.hash = "#entry"; route(); info();
     });
     window.addEventListener("hashchange", info);
