@@ -567,7 +567,7 @@
     currentScreen = name; setBgm(name);
     // 画面が切り替わったら開いているモーダルは閉じる
     overlays.length = 0;   // 「戻る」用に積んだ分は捨てる（ここでは履歴を触らない）
-    dexModal.classList.add("hidden"); $("#share-modal").classList.add("hidden"); zoom.classList.add("hidden"); $("#cele").classList.add("hidden");
+    dexModal.classList.add("hidden"); $("#share-modal").classList.add("hidden"); zoom.classList.add("hidden"); $("#cele").classList.add("hidden"); xferModal.classList.add("hidden");
     closeMv(false); closeReplay();
     if (voiceAudio && !voiceAudio.paused) { voiceAudio.pause(); duck(false); }   // 画面を移ったら読み上げは止める（BGMの音量も戻す）
     document.body.style.overflow = "";
@@ -632,6 +632,10 @@
   if (history.state && history.state.ov) { ovSkip++; history.go(-history.state.ov); }
   function route() {
     const h = (location.hash || "#entry").slice(1);
+    if (h.startsWith("x=")) {   // 引き継ぎリンク（#x=コード）。コードは URL に残さず、図鑑の上に読み込みの確認を開く（押すまで何も変えない）
+      try { history.replaceState(history.state, "", location.pathname + location.search + "#dex"); } catch {}
+      show("dex"); openXfer("import", h.slice(2)); return;
+    }
     if (h === "draw" && hasDrawnToday()) { location.replace("#result"); return; }
     if (h === "result" && !hasDrawnToday()) { location.replace("#draw"); return; }
     show(screens.includes(h) ? h : "entry");
@@ -2046,7 +2050,219 @@
     else if (mvOpen) closeMv();
     else if (!$("#cele").classList.contains("hidden")) closeCelebration();
     else if (!$("#share-modal").classList.contains("hidden")) closeShare();
+    else if (!xferModal.classList.contains("hidden")) closeXfer();
     else if (!dexModal.classList.contains("hidden")) closeDexModal();
+  });
+
+  /* ---------- 記録の引き継ぎ（引き継ぎコード） ----------
+     サーバーは使わない。記録そのものを短い文字列にして、別の端末で読み込む。
+     コード = "KA1-" + base64url( バイト列 )。バイト列の中身は順に
+       [旗 1]            bit0 EXTRA を見た / bit1 抽選のたねあり / bit2 図鑑を別に持つ / bit3 添え書きあり
+       [抽選のたね 16]    bit1 のときだけ（32桁の16進）
+       [最初の日 2][日数 2]  2020-01-01 からの日数と、最初の日〜最後の日の日数
+       [札 6ビット×日数]   その日の札×2＋逆位置（0〜43）。引いていない日は 63
+       [図鑑 6＋2×枠数]    bit2 のときだけ。44枠のビット列と、各枠の登録日。ふつうは札の記録から求まるので持たない
+       [添え書き]          bit3 のときだけ。件数1、各件 = 日の位置2・種類1（1 代理の案内役 / 2 特別な一言）・長さ1・文字
+       [検算 2]           CRC-16。写し間違い・途中で切れたコードを弾く
+     形を変えるときは "KA1-" を "KA2-" にして、古いコードも読めるように残すこと */
+  const XFER_PREFIX = "KA1-", XFER_EPOCH = Date.UTC(2020, 0, 1), XFER_NONE = 63;
+  const xferDay = (key) => (/^\d{4}-\d\d-\d\d$/.test(key) ? Math.round((Date.parse(key + "T00:00:00Z") - XFER_EPOCH) / 864e5) : NaN);
+  const xferKey = (n) => new Date(XFER_EPOCH + n * 864e5).toISOString().slice(0, 10);
+  const xferSlotKey = (i) => String(i >> 1).padStart(2, "0") + (i & 1 ? "-r" : "-u");
+  const xferOkDay = (n) => Number.isInteger(n) && n >= 0 && n < 65535;
+  function xferCrc(bytes, len) {
+    let c = 0xffff;
+    for (let i = 0; i < len; i++) { c ^= bytes[i] << 8; for (let b = 0; b < 8; b++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xffff : (c << 1) & 0xffff; }
+    return c;
+  }
+  // 札の記録から図鑑（枠 → 最初に引いた日）を求める
+  function xferDexFrom(draws) {
+    const dex = {};
+    Object.keys(draws).sort().forEach((k) => { const d = draws[k], s = xferSlotKey(d.card * 2 + (d.reversed ? 1 : 0)); if (!dex[s]) dex[s] = k; });
+    return dex;
+  }
+  // 記録のうち、形の正しいものだけを取り出す
+  function xferClean(state) {
+    const draws = {}, dex = {};
+    Object.entries(state.draws || {}).forEach(([k, d]) => {
+      if (!xferOkDay(xferDay(k)) || !d || !Number.isInteger(d.card) || d.card < 0 || d.card >= CARD_COUNT) return;
+      draws[k] = { card: d.card, reversed: Boolean(d.reversed), navigator: typeof d.navigator === "string" && d.navigator ? d.navigator : null, special: typeof d.special === "string" && d.special ? d.special : null };
+    });
+    Object.entries(state.dex || {}).forEach(([k, v]) => { if (/^\d\d-[ur]$/.test(k) && parseInt(k, 10) < CARD_COUNT) dex[k] = xferOkDay(xferDay(v)) ? v : null; });
+    return { seed: /^[0-9a-f]{32}$/.test(state.seed || "") ? state.seed : null, draws, dex, extra: Boolean(state.extra) };
+  }
+  function xferEncode(state) {
+    const s = xferClean(state), keys = Object.keys(s.draws).sort(), out = [];
+    const u16 = (n) => out.push((n >> 8) & 255, n & 255);
+    const derived = xferDexFrom(s.draws), dexKeys = Object.keys(s.dex);
+    const dexOwn = dexKeys.length !== Object.keys(derived).length || dexKeys.some((k) => s.dex[k] !== derived[k]);
+    const enc = new TextEncoder(), notes = [];
+    keys.forEach((k) => [[1, s.draws[k].navigator], [2, s.draws[k].special]].forEach(([kind, text]) => {
+      if (!text || notes.length >= 255) return;
+      let t = text.slice(0, 80), b = enc.encode(t);
+      while (b.length > 255) { t = t.slice(0, -1); b = enc.encode(t); }
+      notes.push({ key: k, kind, bytes: b });
+    }));
+    out.push((s.extra ? 1 : 0) | (s.seed ? 2 : 0) | (dexOwn ? 4 : 0) | (notes.length ? 8 : 0));
+    if (s.seed) for (let i = 0; i < 32; i += 2) out.push(parseInt(s.seed.slice(i, i + 2), 16));
+    const first = keys.length ? xferDay(keys[0]) : 0, count = keys.length ? xferDay(keys[keys.length - 1]) - first + 1 : 0;
+    u16(first); u16(count);
+    let acc = 0, bits = 0;
+    for (let i = 0; i < count; i++) {
+      const d = s.draws[xferKey(first + i)];
+      acc = (acc << 6) | (d ? d.card * 2 + (d.reversed ? 1 : 0) : XFER_NONE); bits += 6;
+      while (bits >= 8) { bits -= 8; out.push((acc >> bits) & 255); }
+    }
+    if (bits) out.push((acc << (8 - bits)) & 255);
+    if (dexOwn) {
+      const map = new Array(6).fill(0), days = [];
+      for (let i = 0; i < DEX_TOTAL; i++) { const k = xferSlotKey(i); if (k in s.dex) { map[i >> 3] |= 128 >> (i & 7); days.push(s.dex[k] ? xferDay(s.dex[k]) : 65535); } }
+      out.push(...map); days.forEach(u16);
+    }
+    if (notes.length) {
+      out.push(notes.length);
+      notes.forEach((n) => { u16(xferDay(n.key) - first); out.push(n.kind, n.bytes.length, ...n.bytes); });
+    }
+    u16(xferCrc(out, out.length));
+    let bin = ""; out.forEach((b) => (bin += String.fromCharCode(b)));
+    return XFER_PREFIX + btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  // 貼り付けられた文字（前後の文やリンクごとでもよい）からコードを読む。読めなければ null
+  function xferDecode(text) {
+    try {
+      const m = /KA1-([A-Za-z0-9_-]{6,})/.exec(String(text || "").replace(/\s+/g, ""));
+      if (!m) return null;
+      const bin = atob(m[1].replace(/-/g, "+").replace(/_/g, "/")), by = Uint8Array.from(bin, (c) => c.charCodeAt(0)), end = by.length - 2;
+      if (end < 5 || xferCrc(by, end) !== ((by[end] << 8) | by[end + 1])) return null;
+      let p = 0;
+      const need = (n) => { if (p + n > end) throw new Error("short"); };
+      const u8 = () => { need(1); return by[p++]; }, u16 = () => { need(2); p += 2; return (by[p - 2] << 8) | by[p - 1]; };
+      const flags = u8(), state = { seed: null, draws: {}, dex: {}, extra: Boolean(flags & 1) };
+      if (flags & 2) { need(16); state.seed = Array.from(by.subarray(p, p + 16), (b) => b.toString(16).padStart(2, "0")).join(""); p += 16; }
+      const first = u16(), count = u16();
+      if (first + count > 65535) return null;
+      need(Math.ceil(count * 6 / 8));
+      let acc = 0, bits = 0;
+      for (let i = 0; i < count; i++) {
+        while (bits < 6) { acc = ((acc & 0xffff) << 8) | by[p++]; bits += 8; }
+        bits -= 6; const v = (acc >> bits) & 63;
+        if (v === XFER_NONE) continue;
+        if (v >= DEX_TOTAL) return null;
+        state.draws[xferKey(first + i)] = { card: v >> 1, reversed: Boolean(v & 1), navigator: null, special: null };
+      }
+      if (flags & 4) {
+        need(6); const map = by.subarray(p, p + 6); p += 6;
+        for (let i = 0; i < DEX_TOTAL; i++) if (map[i >> 3] & (128 >> (i & 7))) { const d = u16(); state.dex[xferSlotKey(i)] = d === 65535 ? null : xferKey(d); }
+      } else state.dex = xferDexFrom(state.draws);
+      if (flags & 8) {
+        const dec = new TextDecoder();
+        for (let n = u8(); n > 0; n--) {
+          const k = xferKey(first + u16()), kind = u8(), len = u8(); need(len);
+          const t = dec.decode(by.subarray(p, p + len)); p += len;
+          if (state.draws[k]) state.draws[k][kind === 1 ? "navigator" : "special"] = t;
+        }
+      }
+      return p === end ? state : null;
+    } catch { return null; }
+  }
+  // この端末の記録（cur）に、読み込んだ記録（inc）をあわせる。同じ日は読み込んだほうを残す
+  function xferMerge(cur, inc) {
+    const a = xferClean(cur), b = xferClean(inc), dex = { ...a.dex };
+    Object.entries(b.dex).forEach(([k, v]) => { const o = dex[k]; dex[k] = k in dex ? (o && v ? (o < v ? o : v) : o || v) : v; });
+    return { seed: b.seed || a.seed, draws: { ...a.draws, ...b.draws }, dex, extra: a.extra || b.extra };
+  }
+
+  /* 引き継ぎの画面（図鑑のいちばん下「記録を引き継ぐ」から開く。#x=コード のリンクで来たときは読み込みの確認から） */
+  const xferModal = $("#xfer-modal");
+  let xferFound = null;   // 読み込みの画面で、いま読み取れている記録
+  const xferNow = () => ({ seed: load(LS.seed, null), draws: load(LS.draws, {}), dex: load(LS.dex, {}), extra: load(LS.extra, false) });
+  const xferDot = (key) => key.replace(/-/g, ".");
+  function xferStats(state) {
+    const s = xferClean(state), keys = Object.keys(s.draws).sort();
+    return { count: Object.keys(s.dex).length, streak: streakOf(s.draws), total: keys.length, first: keys[0] || null, last: keys[keys.length - 1] || null };
+  }
+  function xferStatsHtml(st) {
+    const cell = (en, num, unit) => `<div class="border border-white/15 bg-night/50 px-1 py-2 text-center"><p class="font-en text-[9px] tracking-[.22em] text-white/50">${en}</p><p class="mt-0.5 font-tarot text-xl leading-tight text-gold">${num}</p><p class="font-jp text-[10px] text-white/55">${unit}</p></div>`;
+    return cell("ARCANA", st.count, `/ ${DEX_TOTAL} 枠`) + cell("STREAK", st.streak, "日連続") + cell("TOTAL", st.total, "日ぶん");
+  }
+  function xferView(name, focusSel) {
+    xferModal.querySelectorAll("[data-xview]").forEach((v) => v.classList.toggle("hidden", v.dataset.xview !== name));
+    $("#xfer-en").textContent = { menu: "DATA TRANSFER", export: "EXPORT", import: "IMPORT" }[name];
+    $("#xfer-title").textContent = { menu: "記録の引き継ぎ", export: "引き継ぎコード", import: "記録を読み込む" }[name];
+    xferModal.scrollTop = 0;
+    if (focusSel) requestAnimationFrame(() => $(focusSel, xferModal)?.focus({ preventScroll: true }));
+  }
+  function xferMenu(focusSel) {
+    const st = xferStats(xferNow()), empty = st.total === 0 && st.count === 0;
+    $("#xfer-mine").innerHTML = xferStatsHtml(st);
+    $("#xfer-go-export").disabled = empty;
+    $("#xfer-export-note").textContent = empty ? "まだ記録が無いよ。一枚引いてから、また来てね" : "引き継ぎコードを作ります（今の端末で行う）";
+    xferView("menu", focusSel);
+  }
+  function xferExport() {
+    $("#xfer-code").textContent = xferEncode(xferNow());
+    $("#xfer-code-label").textContent = `引き継ぎコード（${xferDot(todayKey())} 時点）`;
+    xferView("export", "#xfer-copy");
+  }
+  function xferImport(code = "") {
+    $("#xfer-input").value = code;
+    xferRead();
+    xferView("import", code ? "#xfer-apply" : "#xfer-input");
+  }
+  // 貼り付けられた文字を読んで、中身を見せる（ここでは何も書き換えない）
+  function xferRead() {
+    const raw = $("#xfer-input").value.trim(), msg = $("#xfer-msg");
+    xferFound = raw ? xferDecode(raw) : null;
+    msg.textContent = !raw ? "" : xferFound ? "✓ 読み取れたよ。この記録で合ってる？" : "このコードは読み取れなかったよ。途中で切れていないか、確かめてみて";
+    msg.className = `mt-2 font-jp text-xs ${xferFound ? "text-emerald-300" : "text-rose-300"}`;
+    $("#xfer-found").classList.toggle("hidden", !xferFound);
+    if (!xferFound) return;
+    const st = xferStats(xferFound), mine = xferStats(xferNow());
+    $("#xfer-theirs").innerHTML = xferStatsHtml(st);
+    $("#xfer-dates").textContent = st.total ? `最初の一枚: ${xferDot(st.first)}　／　最後の一枚: ${xferDot(st.last)}` : "札の記録は、まだ入っていないコードだよ";
+    $("#xfer-merge").classList.toggle("hidden", mine.total === 0);
+    $("#xfer-merge").innerHTML = `この端末にも <b class="font-bold text-gold">${mine.total}日ぶん</b> の記録があるよ。<br>消さずに、読み込む記録と<b class="font-bold text-gold">あわせて残す</b>ね（同じ日は、読み込む記録が優先）`;
+  }
+  function xferApply() {
+    if (!xferFound) return;
+    const m = xferMerge(xferNow(), xferFound), derived = xferDexFrom(m.draws);
+    Object.keys(m.dex).forEach((k) => { if (!m.dex[k]) m.dex[k] = derived[k] || todayKey(); });   // 登録日の分からない枠も、登録済みとして残す
+    if (m.seed) save(LS.seed, m.seed);   // 抽選のたねも引き継ぐ＝同じ日に引けば、どの端末でも同じ札になる
+    save(LS.draws, m.draws); save(LS.dex, m.dex); save(LS.extra, m.extra);
+    save(LS.dexSeen, Object.keys(m.dex));   // 引き継いだ枠で、解放の演出をまとめてやり直さない
+    delete mem["vcm-tarot:cele"]; try { localStorage.removeItem("vcm-tarot:cele"); } catch {}   // 祝福は、いまの状態から数え直す（まとめて祝わない）
+    widePre = null; xferFound = null; $("#xfer-input").value = "";
+    closeXfer();
+    renderDex(); window.scrollTo({ top: 0, behavior: "instant" });
+    toast("引き継げたよ。続きから、また一緒に引こう", 6000);
+  }
+  function openXfer(view = "menu", code = "") {
+    if (view === "import") xferImport(code); else xferMenu();
+    xferModal.classList.remove("hidden"); document.body.style.overflow = "hidden";
+    modalOpened(xferModal, view === "import" ? (code ? "#xfer-apply" : "#xfer-input") : "#xfer-go-import"); ovOpened(xferModal, closeXfer);
+  }
+  function closeXfer() { xferModal.classList.add("hidden"); document.body.style.overflow = ""; modalClosed(); ovClosed(xferModal); }
+  // 文字をクリップボードへ。だめなら el の文字を選んだ状態にして、自分でコピーしてもらう
+  async function xferCopy(text, el, done) {
+    try { await navigator.clipboard.writeText(text); toast(done, 6000); return; } catch {}
+    try { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } catch {}
+    toast("うまくコピーできなかったよ。コードを長押しして、コピーしてね", 7000);
+  }
+  $("#btn-xfer").addEventListener("click", () => openXfer());
+  $("#xfer-go-export").addEventListener("click", xferExport);
+  $("#xfer-go-import").addEventListener("click", () => xferImport());
+  $("#xfer-close").addEventListener("click", closeXfer);
+  xferModal.querySelectorAll(".xfer-back").forEach((b) => b.addEventListener("click", () => xferMenu("#xfer-go-import")));
+  $("#xfer-input").addEventListener("input", xferRead);
+  $("#xfer-apply").addEventListener("click", xferApply);
+  $("#xfer-copy").addEventListener("click", () => xferCopy($("#xfer-code").textContent, $("#xfer-code"), "コピーしたよ。自分あてのメモやメールに貼っておいてね"));
+  $("#xfer-link").addEventListener("click", async () => {
+    const url = `${SITE.url}#x=${$("#xfer-code").textContent}`;
+    if (isPhone() && typeof navigator.share === "function") {
+      try { await navigator.share({ title: `${SITE.title} 記録の引き継ぎ`, text: `『${SITE.title}』の引き継ぎリンク（新しい端末で開く）`, url }); return; }
+      catch (e) { if (e && e.name === "AbortError") return; }
+    }
+    xferCopy(url, $("#xfer-code"), "引き継ぎリンクをコピーしたよ。新しい端末で開いてね");
   });
 
   /* ---------- モーダル共通（a11y）: 開いたら中へフォーカス、閉じたら元へ戻す、Tabは中で循環 ---------- */
@@ -2061,7 +2277,7 @@
     if (back && back !== document.body && document.contains(back) && typeof back.focus === "function") back.focus({ preventScroll: true });
   }
   const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])';
-  function openModal() { return [zoom, mvModal, $("#cele"), $("#share-modal"), dexModal].find((m) => !m.classList.contains("hidden")); }
+  function openModal() { return [zoom, mvModal, $("#cele"), $("#share-modal"), xferModal, dexModal].find((m) => !m.classList.contains("hidden")); }
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Tab") return;
     const m = openModal(); if (!m) return;

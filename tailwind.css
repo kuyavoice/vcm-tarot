@@ -804,6 +804,10 @@ video {
   margin-top: 0.25rem;
 }
 
+.mt-1\.5 {
+  margin-top: 0.375rem;
+}
+
 .mt-10 {
   margin-top: 2.5rem;
 }
@@ -826,6 +830,10 @@ video {
 
 .mt-6 {
   margin-top: 1.5rem;
+}
+
+.mt-8 {
+  margin-top: 2rem;
 }
 
 .mt-auto {
@@ -878,6 +886,10 @@ video {
 
 .h-full {
   height: 100%;
+}
+
+.max-h-28 {
+  max-height: 7rem;
 }
 
 .max-h-\[62svh\] {
@@ -968,12 +980,20 @@ video {
   max-width: 92vw;
 }
 
+.max-w-md {
+  max-width: 28rem;
+}
+
 .max-w-xl {
   max-width: 36rem;
 }
 
 .flex-1 {
   flex: 1 1 0%;
+}
+
+.shrink {
+  flex-shrink: 1;
 }
 
 .shrink-0 {
@@ -995,6 +1015,16 @@ video {
 
 .cursor-zoom-in {
   cursor: zoom-in;
+}
+
+.select-all {
+  -webkit-user-select: all;
+     -moz-user-select: all;
+          user-select: all;
+}
+
+.resize-none {
+  resize: none;
 }
 
 .resize {
@@ -1236,6 +1266,14 @@ video {
   background-color: rgb(17 26 58 / var(--tw-bg-opacity, 1));
 }
 
+.bg-deepblue\/50 {
+  background-color: rgb(17 26 58 / 0.5);
+}
+
+.bg-deepblue\/60 {
+  background-color: rgb(17 26 58 / 0.6);
+}
+
 .bg-gold {
   --tw-bg-opacity: 1;
   background-color: rgb(212 175 106 / var(--tw-bg-opacity, 1));
@@ -1256,6 +1294,18 @@ video {
 .bg-night {
   --tw-bg-opacity: 1;
   background-color: rgb(6 9 19 / var(--tw-bg-opacity, 1));
+}
+
+.bg-night\/50 {
+  background-color: rgb(6 9 19 / 0.5);
+}
+
+.bg-night\/55 {
+  background-color: rgb(6 9 19 / 0.55);
+}
+
+.bg-night\/75 {
+  background-color: rgb(6 9 19 / 0.75);
 }
 
 .bg-night\/80 {
@@ -1480,6 +1530,10 @@ video {
   font-family: "Noto Sans JP", sans-serif;
 }
 
+.font-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+
 .font-tarot {
   font-family: Cinzel, Oswald, serif;
 }
@@ -1504,6 +1558,10 @@ video {
 
 .text-\[12px\] {
   font-size: 12px;
+}
+
+.text-\[13px\] {
+  font-size: 13px;
 }
 
 .text-\[9px\] {
@@ -1568,6 +1626,10 @@ video {
   line-height: 1.9;
 }
 
+.leading-loose {
+  line-height: 2;
+}
+
 .leading-none {
   line-height: 1;
 }
@@ -1590,6 +1652,14 @@ video {
 
 .tracking-\[\.1em\] {
   letter-spacing: .1em;
+}
+
+.tracking-\[\.22em\] {
+  letter-spacing: .22em;
+}
+
+.tracking-\[\.25em\] {
+  letter-spacing: .25em;
 }
 
 .tracking-\[\.2em\] {
@@ -1629,6 +1699,11 @@ video {
   color: rgb(135 206 235 / 0.8);
 }
 
+.text-emerald-300 {
+  --tw-text-opacity: 1;
+  color: rgb(110 231 183 / var(--tw-text-opacity, 1));
+}
+
 .text-gold {
   --tw-text-opacity: 1;
   color: rgb(212 175 106 / var(--tw-text-opacity, 1));
@@ -1650,6 +1725,11 @@ video {
 .text-red-300 {
   --tw-text-opacity: 1;
   color: rgb(252 165 165 / var(--tw-text-opacity, 1));
+}
+
+.text-rose-300 {
+  --tw-text-opacity: 1;
+  color: rgb(253 164 175 / var(--tw-text-opacity, 1));
 }
 
 .text-white {
@@ -1734,11 +1814,6 @@ video {
   box-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000);
 }
 
-.blur {
-  --tw-blur: blur(8px);
-  filter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow);
-}
-
 .drop-shadow-\[0_2px_24px_rgba\(6\2c 9\2c 19\2c \.9\)\] {
   --tw-drop-shadow: drop-shadow(0 2px 24px rgba(6,9,19,.9));
   filter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow);
@@ -1780,6 +1855,14 @@ video {
 
 .duration-700 {
   transition-duration: 700ms;
+}
+
+.placeholder\:text-white\/25::-moz-placeholder {
+  color: rgb(255 255 255 / 0.25);
+}
+
+.placeholder\:text-white\/25::placeholder {
+  color: rgb(255 255 255 / 0.25);
 }
 
 .hover\:border-gold:hover {
@@ -1825,6 +1908,24 @@ video {
 .hover\:text-white:hover {
   --tw-text-opacity: 1;
   color: rgb(255 255 255 / var(--tw-text-opacity, 1));
+}
+
+.focus\:border-accent:focus {
+  --tw-border-opacity: 1;
+  border-color: rgb(135 206 235 / var(--tw-border-opacity, 1));
+}
+
+.focus\:outline-none:focus {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.disabled\:pointer-events-none:disabled {
+  pointer-events: none;
+}
+
+.disabled\:opacity-40:disabled {
+  opacity: 0.4;
 }
 
 .group:hover .group-hover\:text-accent {

@@ -45,11 +45,11 @@
       document.head.appendChild(l);
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=20261228">
+  <link rel="stylesheet" href="style.css?v=20261229">
   <!-- Tailwind CSS（ビルド済みの tailwind.css。2026-12-13 に CDN から切り替え）。
        クラスを足した・変えたら bash scripts/tailwind/build.sh を実行すること（app.js / tarot-data.js の中のクラスも対象）。
        CDN のときと同じ優先順位にするため、style.css の後＝<head> の最後に置く。順番を変えないこと -->
-  <link rel="stylesheet" href="tailwind.css?v=0813c70d">
+  <link rel="stylesheet" href="tailwind.css?v=9ff2cf46">
 </head>
 
 <body class="font-jp text-white antialiased overflow-x-hidden bg-night min-h-[100svh] flex flex-col">
@@ -366,8 +366,14 @@
 
         <div id="dex-extra" class="hidden mt-10"></div>
 
-        <p class="mt-10 font-jp text-[11px] text-white/40 leading-relaxed text-center">
-          記録はこのブラウザに保存されます。履歴（サイトデータ）を消すと初期化されます。
+        <!-- 記録の引き継ぎ（機種変更・履歴の削除に備えて、記録を引き継ぎコードにする） -->
+        <section class="mt-10 mx-auto max-w-md border border-gold/40 bg-night/55 p-4 text-left" aria-labelledby="xfer-box-title">
+          <h2 id="xfer-box-title" class="font-en text-[11px] tracking-[.3em] text-gold">DATA TRANSFER</h2>
+          <p class="mt-2 font-jp text-xs leading-relaxed text-white/70">記録は、このブラウザの中だけに保存されているよ。機種を変えるときや、履歴を消す前に、引き継ぎコードを控えておいてね</p>
+          <button id="btn-xfer" type="button" class="clip-tag mt-3 w-full bg-gold text-night font-jp font-bold tracking-widest px-6 py-3 hover:bg-white transition-colors">記録を引き継ぐ</button>
+        </section>
+        <p class="mt-4 font-jp text-[11px] text-white/40 leading-relaxed text-center">
+          履歴（サイトデータ）を消すと、記録は初期化されます。
         </p>
         <div class="mt-6 text-center">
           <a href="#entry" class="tap-more font-en text-xs tracking-widest text-white/40 hover:text-gold transition-colors">← BACK</a>
@@ -421,6 +427,58 @@
 
   <!-- 小さな通知（画像コピー済み など） -->
   <div id="toast" role="status" aria-live="polite" class="hidden fixed left-1/2 bottom-24 -translate-x-1/2 z-[96] max-w-[92vw] bg-night/95 border border-gold/50 px-4 py-3 font-jp text-xs text-white/85 text-center leading-relaxed shadow-lg"></div>
+
+  <!-- 記録の引き継ぎ（引き継ぎコードの書き出し・読み込み。図鑑のいちばん下から開く） -->
+  <div id="xfer-modal" class="hidden fixed inset-0 z-[95] bg-night/95 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="xfer-title" tabindex="-1">
+    <div class="min-h-full flex items-start sm:items-center justify-center p-4 py-12">
+      <div class="w-full max-w-md">
+        <p id="xfer-en" class="font-tarot text-[11px] tracking-[.45em] text-gold text-center">DATA TRANSFER</p>
+        <h2 id="xfer-title" class="mt-2 font-jp font-black text-xl tracking-wider text-center">記録の引き継ぎ</h2>
+
+        <!-- えらぶ -->
+        <div data-xview="menu">
+          <p class="mt-4 border-l-2 border-gold bg-deepblue/60 px-4 py-3 font-jp text-[13px] leading-loose text-white/80"><span class="block font-en text-[10px] tracking-[.25em] text-gold">KUYA</span>君と引いてきた札の記録を、別の端末へ持っていけるよ。どっちにする？</p>
+          <p class="mt-5 font-en text-[10px] tracking-[.3em] text-white/55">この端末の記録</p>
+          <div id="xfer-mine" class="mt-1.5 grid grid-cols-3 gap-2"></div>
+          <button id="xfer-go-export" type="button" class="clip-tag mt-5 w-full bg-gold text-night font-jp font-bold tracking-widest px-6 py-3 hover:bg-white transition-colors disabled:opacity-40 disabled:pointer-events-none">この端末の記録を書き出す</button>
+          <p id="xfer-export-note" class="mt-1.5 font-jp text-[11px] text-white/50">引き継ぎコードを作ります（今の端末で行う）</p>
+          <button id="xfer-go-import" type="button" class="clip-tag mt-5 w-full bg-white text-night font-jp font-bold tracking-widest px-6 py-3 hover:bg-gold transition-colors">引き継ぎコードを読み込む</button>
+          <p class="mt-1.5 font-jp text-[11px] text-white/50">控えておいたコードから記録を戻します（新しい端末で行う）</p>
+          <button id="xfer-close" type="button" class="clip-tag mt-8 w-full border border-white/30 text-white/80 font-jp tracking-widest px-6 py-3 hover:bg-white hover:text-night transition-colors">閉じる</button>
+        </div>
+
+        <!-- 書き出す（今の端末） -->
+        <div data-xview="export" class="hidden">
+          <p class="mt-4 border-l-2 border-gold bg-deepblue/60 px-4 py-3 font-jp text-[13px] leading-loose text-white/80"><span class="block font-en text-[10px] tracking-[.25em] text-gold">KUYA</span>これが君の記録だよ。自分あてのメモやメールに貼って、新しい端末へ送っておいて</p>
+          <p id="xfer-code-label" class="mt-5 font-en text-[10px] tracking-[.3em] text-white/55">引き継ぎコード</p>
+          <div id="xfer-code" class="mt-1.5 max-h-28 overflow-y-auto select-all break-all border border-accent/40 bg-night/75 px-3 py-2 font-mono text-[11px] leading-relaxed text-accent" tabindex="0" aria-labelledby="xfer-code-label"></div>
+          <button id="xfer-copy" type="button" class="clip-tag mt-3 w-full bg-gold text-night font-jp font-bold tracking-widest px-6 py-3 hover:bg-white transition-colors">コードをコピー</button>
+          <button id="xfer-link" type="button" class="clip-tag mt-3 w-full bg-white text-night font-jp font-bold tracking-widest px-6 py-3 hover:bg-gold transition-colors">共有して送る（リンク）</button>
+          <ul class="mt-3 space-y-1 font-jp text-[11px] leading-relaxed text-white/50">
+            <li>・リンクで送った場合は、新しい端末でそのリンクを開くだけで読み込めます。</li>
+            <li>・コードに入るのは、引いた札の記録だけです（名前などは入りません）。</li>
+            <li>・書き出したあとに引いた札は、コードに含まれません。引き継ぐ直前に作り直してください。</li>
+          </ul>
+          <button type="button" class="xfer-back clip-tag mt-8 w-full border border-white/30 text-white/80 font-jp tracking-widest px-6 py-3 hover:bg-white hover:text-night transition-colors">もどる</button>
+        </div>
+
+        <!-- 読み込む（新しい端末） -->
+        <div data-xview="import" class="hidden">
+          <label for="xfer-input" class="mt-5 block font-en text-[10px] tracking-[.3em] text-white/55">引き継ぎコードを貼り付け</label>
+          <textarea id="xfer-input" rows="3" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="KA1-…" class="mt-1.5 block w-full resize-none break-all border border-white/30 bg-night/75 px-3 py-2 font-mono text-base leading-snug text-accent placeholder:text-white/25 focus:border-accent focus:outline-none"></textarea>
+          <p id="xfer-msg" role="status" aria-live="polite" class="mt-2 font-jp text-xs"></p>
+          <div id="xfer-found" class="hidden">
+            <div id="xfer-theirs" class="mt-3 grid grid-cols-3 gap-2"></div>
+            <p id="xfer-dates" class="mt-1.5 font-jp text-[11px] text-white/50"></p>
+            <p id="xfer-merge" class="hidden mt-3 border border-white/15 bg-deepblue/50 px-3 py-2.5 font-jp text-xs leading-relaxed text-white/80"></p>
+            <button id="xfer-apply" type="button" class="clip-tag mt-5 w-full bg-gold text-night font-jp font-bold tracking-widest px-6 py-3 hover:bg-white transition-colors">この記録を引き継ぐ</button>
+            <p class="mt-1.5 font-jp text-[11px] text-white/50">引き継いだあと、図鑑を表示します。</p>
+          </div>
+          <button type="button" class="xfer-back clip-tag mt-8 w-full border border-white/30 text-white/80 font-jp tracking-widest px-6 py-3 hover:bg-white hover:text-night transition-colors">やめる</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- 祝福演出（称号到達・連続記録の節目・コンプリート） -->
   <div id="cele" class="hidden" role="dialog" aria-modal="true" aria-labelledby="cele-rank" tabindex="-1">
@@ -502,7 +560,7 @@
     </div>
   </div>
 
-  <script src="tarot-data.js?v=20261228"></script>
-  <script src="app.js?v=20261228"></script>
+  <script src="tarot-data.js?v=20261229"></script>
+  <script src="app.js?v=20261229"></script>
 </body>
 </html>
