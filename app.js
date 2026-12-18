@@ -1302,6 +1302,22 @@
     const im = new Image(); if (cors) im.crossOrigin = "anonymous";
     im.onload = () => res(im); im.onerror = () => res(null); im.src = src;
   });
+  // ぼかした絵を作る（背景に薄く敷く用）。canvas の filter は iPhone のブラウザで効かず、
+  // 端末によって見た目が変わるので使わない。半分ずつ縮めて小さな絵にし、少し戻してから
+  // 描くときに引き伸ばすと、どのブラウザでも同じようにぼける。shrink が大きいほど強くぼける
+  function softArt(img, shrink) {
+    let src = img, w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+    const tw = Math.max(1, Math.round(w / shrink)), th = Math.max(1, Math.round(h / shrink));
+    const step = (nw, nh) => {
+      const c = document.createElement("canvas"); c.width = nw; c.height = nh;
+      const x = c.getContext("2d"); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
+      x.drawImage(src, 0, 0, nw, nh); src = c; w = nw; h = nh;
+    };
+    while (w / 2 >= tw) step(Math.round(w / 2), Math.round(h / 2));   // 一気に縮めると粗くなるので半分ずつ
+    if (w !== tw) step(tw, th);
+    step(w * 2, h * 2); step(w * 2, h * 2);                          // 一気に伸ばすと格子の模様が出るので2倍ずつ
+    return src;
+  }
   function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
   async function buildResultImage(card, reversed, dateKey) {
     const side = reversed ? card.reversed : card.upright, colors = card.gemColors || ["#D4AF6A"];
@@ -1370,7 +1386,7 @@
     const bgGrad = g.createLinearGradient(0, 0, W, H); bgGrad.addColorStop(0, "#111A3A"); bgGrad.addColorStop(.6, "#0B1026"); bgGrad.addColorStop(1, "#060913");
     g.fillStyle = bgGrad; g.fillRect(0, 0, W, H);
     const art = await loadImg(card.image);
-    if (art) { g.save(); g.globalAlpha = .32; g.filter = "blur(36px)"; g.drawImage(art, -200, -500, W + 400, (W + 400) * 16 / 9); g.restore(); g.fillStyle = "rgba(6,9,19,.5)"; g.fillRect(0, 0, W, H); }
+    if (art) { g.save(); g.globalAlpha = .32; g.imageSmoothingQuality = "high"; g.drawImage(softArt(art, 13), -200, -500, W + 400, (W + 400) * 16 / 9); g.restore(); g.fillStyle = "rgba(6,9,19,.5)"; g.fillRect(0, 0, W, H); }
     const rg = g.createRadialGradient(330, H / 2, 0, 330, H / 2, 520); rg.addColorStop(0, colors[0] + "44"); rg.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = rg; g.fillRect(0, 0, W, H);
     let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < 150; i++) { g.globalAlpha = .25 + rnd() * .7; g.fillStyle = "#fff"; g.beginPath(); g.arc(rnd() * W, rnd() * H, .6 + rnd() * 1.6, 0, 7); g.fill(); }
